@@ -1,0 +1,9 @@
+# File biên dịch .exe (quá 100 MB, phát hành qua GitHub Releases)
+/*.exe
+/*.zip
+
+# Cấu hình cá nhân / file tạm
+.claude/
+*.tmp
+*.bak
+progress.json

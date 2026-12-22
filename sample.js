@@ -1,0 +1,43 @@
+/* Đề mẫu toeic-full-01, Part 1 và 2. Audio và nội dung câu hỏi: © 2026 Smart Pens, dùng theo sự cho phép (xem voice/NGUON.txt).
+ * Lời thoại do app chép lại từ audio; đáp án và giải thích do app soạn, không phải của Smart Pens.
+ * Thứ tự lựa chọn phải giữ đúng như audio, nên các câu có mp3 không bị xáo. */
+(function (T) {
+  const p1 = [
+    [['He\'s erasing some notes from a board.', 'He\'s taking off his hat.', 'He\'s drawing a diagram on a whiteboard.', 'He\'s hanging a poster on the wall.'], 2, 'Người đàn ông cầm bút đứng trước bảng trắng đầy sơ đồ: drawing a diagram. Bẫy: có bảng nhưng không phải đang xóa (erasing), có mũ nhưng không phải đang bỏ mũ.'],
+    [['She\'s reaching for a book on a shelf.', 'She\'s sitting at a reading table.', 'She\'s climbing a ladder.', 'She\'s putting on her glasses.'], 0, 'Cô ấy với tay lấy sách trên kệ: reaching for a book. Bẫy: có thang nhưng cô ấy không trèo; đang đeo kính sẵn (wearing), không phải đang đeo vào (putting on).'],
+    [['A boat is being lifted out of the water.', 'Some people are swimming near the shore.', 'Some kayaks are being stacked on a dock.', 'Some boats are on the water in a harbor.'], 3, 'Nhiều thuyền đang ở trên mặt nước trong bến cảng (harbor). Bẫy: có kayak nhưng người ta đang chèo, không phải đang xếp chồng.'],
+    [['A cook is washing some dishes.', 'Some lamps are hanging over a counter.', 'A man is tying his apron.', 'Some customers are being served at a table.'], 1, 'Những chiếc đèn treo phía trên quầy bếp: hanging over a counter. Bẫy: có đĩa và tạp dề nhưng không ai đang rửa đĩa hay buộc tạp dề.'],
+    [['Some bicycle racks are under a shelter.', 'Several bicycles are being repaired.', 'Some traffic cones are being moved.', 'A gate is being installed in a fence.'], 0, 'Giá để xe đạp nằm dưới mái che (shelter). Ảnh không có người nên các câu are being + V3 đều sai.'],
+    [['Some glasses are being filled with water.', 'Some bottles have been knocked over.', 'A man is closing a notebook.', 'Glasses and bottles have been placed on a table.'], 3, 'Ly và chai đã được đặt trên bàn: have been placed. Không ai đang rót nước, và các chai vẫn đứng.']
+  ];
+  const p2 = [
+    ['Where can I find the updated price list?', ['It\'s priced at forty dollars.', 'It\'s on the shared drive.', 'Yes, I found it yesterday.'], 1, 'Hỏi Where nên đáp nơi chốn: on the shared drive (ổ đĩa dùng chung). Câu (A) lặp price, câu (C) trả lời Yes cho câu hỏi Wh-.'],
+    ['Has the shipment from Delmont Supply arrived yet?', ['The truck is stuck in traffic.', 'It\'s a large shipping company.', 'At the main entrance.'], 0, 'Trả lời gián tiếp: xe tải đang kẹt đường, nghĩa là hàng chưa tới. Câu (B) bẫy âm shipment và shipping.'],
+    ['When is the new branch manager starting?', ['At the branch on Fifth Avenue.', 'She managed it very well.', 'Not until the first of next month.'], 2, 'Hỏi When nên đáp thời gian: mùng một tháng sau mới bắt đầu. Câu (A) trả lời cho Where.'],
+    ['Who\'s responsible for ordering office supplies?', ['Mostly pens and paper.', 'The order was placed online.', 'Check the list on the bulletin board.'], 2, 'Trả lời gián tiếp: xem danh sách trên bảng thông báo sẽ biết ai phụ trách.'],
+    ['Would you prefer a window seat or an aisle seat?', ['Whichever is available.', 'Yes, please have a seat.', 'The flight leaves at nine.'], 0, 'Câu hỏi lựa chọn A or B: Whichever is available, chỗ nào còn cũng được. Không trả lời Yes cho dạng này.'],
+    ['Why don\'t we take a short break before the next session?', ['It broke last week.', 'That\'s a good idea.', 'In the main conference room.'], 1, 'Why don\'t we là lời đề nghị, không phải hỏi lý do: That\'s a good idea. Câu (A) bẫy âm break và broke.'],
+    ['You\'ve worked with Ms. Okafor before, haven\'t you?', ['Yes, on the Hanley project.', 'The network isn\'t working.', 'Before ten o\'clock.'], 0, 'Câu hỏi đuôi: Yes, đã làm chung trong dự án Hanley. Câu (B) lặp working, câu (C) lặp before.'],
+    ['The printer on this floor is out of toner again.', ['Ten copies, please.', 'It\'s on the second floor.', 'There\'s a spare cartridge in the supply closet.'], 2, 'Câu kể nêu vấn đề hết mực, đáp án đưa ra cách giải quyết: có hộp mực dự phòng trong tủ đồ dùng.'],
+    ['How long will the renovation take?', ['About two meters long.', 'The contractor said three weeks.', 'I\'d rather take the train.'], 1, 'How long hỏi thời gian: ba tuần. Câu (A) hiểu nhầm long là chiều dài.'],
+    ['Why was the client meeting moved to Thursday?', ['We moved to a new office.', 'Ms. Patel would know.', 'At two thirty.'], 1, 'Trả lời gián tiếp: cô Patel chắc biết, tức là người nói không rõ lý do. Câu (A) lặp moved.'],
+    ['Could you send me the slides from this morning\'s presentation?', ['Yes, it was a nice present.', 'Since this morning.', 'Sure, I\'ll email them right away.'], 2, 'Lời nhờ Could you được đồng ý: Sure, gửi e-mail ngay. Câu (A) bẫy âm presentation và present.'],
+    ['Isn\'t the cafeteria open on weekends?', ['Only on Saturdays.', 'I\'d like the soup, please.', 'The door was left open.'], 0, 'Căng tin chỉ mở thứ Bảy: Only on Saturdays. Câu (C) lặp open.'],
+    ['What time does the training workshop begin?', ['Mostly new employees.', 'For about two hours.', 'It\'s been postponed.'], 2, 'Trả lời gián tiếp: buổi học đã bị hoãn. Câu (B) trả lời cho How long.'],
+    ['I think we should hire a temporary assistant for the busy season.', ['It\'s higher than last year.', 'Let\'s see if the budget allows it.', 'An assistant manager position.'], 1, 'Phản hồi một ý kiến: để xem ngân sách có cho phép không. Câu (A) bẫy âm hire và higher.'],
+    ['Did you reserve a table for the team dinner?', ['The restaurant was fully booked.', 'The tables are made of oak.', 'He\'s on the sales team.'], 0, 'Trả lời gián tiếp: nhà hàng đã kín chỗ, nghĩa là chưa đặt được bàn.'],
+    ['Which supplier offered the lowest quote?', ['Please lower the volume.', 'Yes, they offered to help.', 'The one in Brookfield.'], 2, 'Hỏi Which supplier: The one in Brookfield (nhà cung cấp ở Brookfield).'],
+    ['Would you like me to drive you to the airport?', ['Mostly domestic flights.', 'Thanks, but I\'ve already booked a taxi.', 'I drove there last year.'], 1, 'Từ chối lịch sự lời đề nghị giúp: đã đặt taxi rồi. Câu (C) bẫy drive và drove.'],
+    ['Where should I put these boxes of brochures?', ['Let me ask the event coordinator.', 'The brochures were printed in color.', 'About fifty boxes.'], 0, 'Trả lời gián tiếp: để tôi hỏi điều phối viên sự kiện. Hai câu kia lặp brochures và boxes.'],
+    ['How did the product launch go?', ['We\'ll have lunch at noon.', 'By express mail.', 'Better than we expected.'], 2, 'How did ... go hỏi việc diễn ra thế nào: tốt hơn mong đợi. Câu (A) bẫy âm launch và lunch.'],
+    ['The quarterly report is due on Friday, isn\'t it?', ['Actually, the deadline was extended.', 'I reported it to security.', 'It was due to the weather.'], 0, 'Actually đính chính thông tin: hạn chót đã được lùi. Câu (C) dùng due to nghĩa là do.'],
+    ['I can\'t log into the company network.', ['The networking event was well attended.', 'Have you tried restarting your computer?', 'Yes, I\'ve logged all my hours.'], 1, 'Câu kể nêu vấn đề, đáp án gợi ý cách xử lý: thử khởi động lại máy. Hai câu kia lặp âm network và log.'],
+    ['How many people have signed up for the safety seminar?', ['The sign is on the door.', 'Yes, it\'s very safe.', 'I haven\'t checked the list yet.'], 2, 'Trả lời gián tiếp: chưa xem danh sách nên chưa biết số người.'],
+    ['Should we ship the samples by air or by ground?', ['Yes, they\'re free samples.', 'Whatever gets them there by Monday.', 'The ground floor lobby.'], 1, 'Câu hỏi lựa chọn: cách nào cũng được, miễn tới trước thứ Hai.'],
+    ['Who\'s going to lead the orientation for the new interns?', ['Mr. Haddad volunteered.', 'Twelve interns this summer.', 'It leads to the parking lot.'], 0, 'Hỏi Who nên đáp tên người: ông Haddad đã xung phong. Câu (C) lặp lead với nghĩa dẫn tới.'],
+    ['Would you mind reviewing my budget proposal this afternoon?', ['I read a review of that restaurant.', 'The proposal was printed yesterday.', 'I have meetings until four, but I\'m free after that.'], 2, 'Đồng ý kèm điều kiện: họp đến 4 giờ, sau đó rảnh. Hai câu kia lặp review và proposal.']
+  ];
+  T.sample = [];
+  p1.forEach(([o, a, e], i) => { const id = 'sp1-' + (i + 1); T.p1.push({ id, d: 2, img: id + '.jpg', mp3: id, o, a, e }); T.sample.push(id); });
+  p2.forEach(([q, o, a, e], i) => { const id = 'sp2-' + (i + 7); T.p2.push({ id, d: 2, mp3: id, q, o, a, e }); T.sample.push(id); });
+})(window.TOEIC);

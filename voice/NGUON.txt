@@ -1,0 +1,9 @@
+Bản ghi âm từ vựng: © 2026 Smart Pens. All rights reserved.
+Nguồn: https://huggingface.co/datasets/smartpencseducation/smart-pens-learning-dataset (toeic/vocab), giọng Kokoro-82M.
+Đưa vào app theo sự cho phép mà chủ app đã xin từ Smart Pens. Không sao chép hoặc phát hành lại khi chưa có văn bản đồng ý.
+
+sp1-*.mp3, sp2-*.mp3: đề mẫu toeic-full-01 của Smart Pens (de-mau trên cùng kho), © 2026 Smart Pens, cùng điều kiện.
+tf-*.mp3: giọng đọc từ vựng của TFLAT (tflat.vn), lấy qua github.com/tranngocminhhieu/toeic-600-words-dataset, theo sự cho phép mà chủ app đã xin.
+st1-*.mp3 đến st5-*.mp3: toeic/generated/test-001 đến test-005 của Smart Pens, © 2026 Smart Pens, cùng điều kiện.
+kk-*.mp3: do app tự tạo bằng mô hình Kokoro-82M (Apache 2.0), giọng af_heart, af_bella, am_michael, am_fenrir, cho các từ không có bản ghi.
+c-*.mp3 (Part 1 đến 4 do app soạn), dc-*.mp3 (nghe chép, câu của Tatoeba, CC BY 2.0 FR), ex-*.mp3 (câu ví dụ): cũng do app tự tạo bằng Kokoro-82M, giọng af_heart, af_bella, bf_emma, am_michael, am_fenrir, bm_george.
