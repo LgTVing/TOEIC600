@@ -28,6 +28,8 @@ a{color:var(--pri)}.mut,.note{color:var(--mut)}.note{font-size:14px;margin-top:8
 #nav a:hover,#fs:hover{background:var(--hover)}
 #nav a.on{background:var(--pri);color:var(--priink)}
 .sfoot{margin-top:auto;padding-top:20px;font-size:14px}.sfoot p{padding:4px 12px;color:var(--mut)}.sfoot p b{color:var(--ink)}
+#upd-note{margin:6px 10px 0;padding:7px 12px;width:calc(100% - 20px);border-radius:8px;background:color-mix(in srgb,var(--pri) 12%,transparent);color:var(--pri);font-weight:600;font-size:13px;text-align:left}#upd-note:hover{background:color-mix(in srgb,var(--pri) 20%,transparent)}
+.upd-bar{margin-top:8px;max-width:340px}
 
 /* khung trang */
 #app{overflow-y:auto;height:100%}
@@ -181,7 +183,7 @@ textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;background
 dialog{border:0;border-radius:14px;padding:28px;max-width:440px;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.35)}dialog::backdrop{background:rgb(8 14 30/.55)}dialog .acts{justify-content:flex-end;margin-top:24px}
 
 @media(max-width:1080px){.test .work:not(.one){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.test .work:not(.one) .asheet{display:none}.nums{grid-template-columns:repeat(3,1fr)}.cols{grid-template-columns:minmax(0,1fr)!important}}
-@media(max-width:860px){body{grid-template-columns:64px minmax(0,1fr)}.side{padding:12px 8px}.logo,.sfoot p,#nav span,#fsl{display:none}#nav a,#fs{justify-content:center;padding:0}.home,.stages{grid-template-columns:minmax(0,1fr)}.dset>div{grid-template-columns:repeat(2,1fr)}
+@media(max-width:860px){body{grid-template-columns:64px minmax(0,1fr)}.side{padding:12px 8px}.logo,.sfoot p,#upd-note,#nav span,#fsl{display:none}#nav a,#fs{justify-content:center;padding:0}.home,.stages{grid-template-columns:minmax(0,1fr)}.dset>div{grid-template-columns:repeat(2,1fr)}
 .work,.test .work:not(.one){grid-template-columns:minmax(0,1fr);overflow-y:auto;align-content:start}.pane{overflow:visible}.pane+.pane{border:0}.test .work.one{grid-template-columns:minmax(0,1fr)}.test .work.one .asheet{display:none}.top{grid-template-columns:auto 1fr auto;padding:4px 14px;gap:12px}.top .ttl{display:none}
 .words li{grid-template-columns:44px 1fr}.words .m{grid-column:2}.words .tag{display:none}.prow{grid-template-columns:34px 1fr}.pc,.ac{display:none}.opts.two{grid-template-columns:1fr}.foot .btn{min-width:0;padding-inline:14px}.grade .btn{min-width:0;flex:1}.srow{grid-template-columns:1fr}.rev li{flex-direction:column}}
 @media(prefers-reduced-motion:no-preference){.btn,.opt,.topic,.units button,#nav a{transition:background-color .12s,border-color .12s}.meter i,.bar i{transition:width .3s}}
@@ -205,3 +207,17 @@ input[type=date]{min-height:44px;padding:0 12px;border:1.5px solid var(--line);b
 .week{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin-top:16px}
 .week li{display:grid;align-content:start;gap:4px;border-top:2px solid var(--line);padding-top:12px}.week li>span:not(.mut){font-size:15px}
 @media(max-width:860px){.week{grid-template-columns:minmax(0,1fr)}.tasks .acts{flex-wrap:wrap}}
+
+/* trình phát, hướng dẫn Part, điền từ */
+.audio{flex-wrap:wrap}.player{display:flex;align-items:center;gap:10px;flex:1 1 100%;width:100%}
+.player .bar{flex:1}.player #tm{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:84px;text-align:right}
+.player button{min-height:40px;min-width:44px;text-align:center;border-radius:8px;font-size:14px;font-weight:600}.player button:hover:not(:disabled){background:rgb(127 127 127/.2)}
+#seek{flex:1;height:28px;margin:0;accent-color:var(--acc);cursor:pointer}#seek:disabled{opacity:.5;cursor:default}
+.ask .player{max-width:520px;margin:14px auto 10px}
+.focus:has(>.how){grid-template-rows:auto auto minmax(0,1fr) auto}
+.how{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding:10px clamp(16px,3vw,40px);background:var(--soft);border-bottom:1px solid var(--line)}.how span{color:var(--mut)}
+.intro p{max-width:56ch}
+.gaps{line-height:2.2;text-align:center}.gap{border:0;border-bottom:2px solid var(--pri);background:var(--soft);border-radius:6px 6px 0 0;padding:2px 8px;text-align:center;max-width:100%}
+.gaps u{text-decoration:none;font-weight:700}.gaps .ok{color:var(--ok)}.gaps .miss{color:var(--bad)}
+
+.gfx{border-collapse:collapse;margin:0 0 16px;min-width:min(100%,340px);font-size:16px}.gfx caption{text-align:left;font-weight:700;padding:0 0 8px}.gfx th,.gfx td{text-align:left;padding:8px 16px 8px 12px;border:1px solid var(--line)}.gfx th{background:var(--soft)}

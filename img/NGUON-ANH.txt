@@ -58,3 +58,21 @@ st5-3.jpg: "Chef Cook" by Fabrizio Magoni, cc0 1.0 undefined, https://stocksnap.
 st5-4.jpg: "Boat docks at Bar Harbor, Maine" by Road Travel America, pdm 1.0 undefined, https://www.flickr.com/photos/89508513@N02/51293653027
 st5-5.jpg: "Team of culinary experts" by & WDnet Studio Creation, cc0 1.0 undefined, https://www.flickr.com/photos/194923002@N08/54116683173
 st5-6.jpg: "Kitchen Restaurant" by Daria Nepriakhina, cc0 1.0 undefined, https://stocksnap.io/photo/kitchen-restaurant-JJFJCSLWON
+s06-001.jpg: "Boats Ships" by Markus Spiske, cc0 1.0, https://stocksnap.io/photo/boats-ships-27D9PQ26RJ
+s06-002.jpg: "blurry shot train arriving railway" by None, cc0 1.0, https://www.rawpixel.com/image/3287263/free-photo-image-cc0-creative-commons
+s06-003.jpg: "Ranger Peri recording Season Two of Headwaters" by GlacierNPS, pdm 1.0, https://www.flickr.com/photos/43288043@N04/51512582160
+s06-004.jpg: "Still Items" by Joey Kyber, cc0 1.0, https://stocksnap.io/photo/still-items-HRN8C1WJRF
+s06-005.jpg: "People waiting for the train (Unsplash).jpg" by Redd Angelo reddangelo16, CC0, https://commons.wikimedia.org/wiki/File:People_waiting_for_the_train_(Unsplash).jpg
+s06-006.jpg: "0P8A7843" by Mussi Katz, cc0 1.0, https://www.flickr.com/photos/52775988@N00/51674101938
+s60-001.jpg: "Kippenheim vehicles logistics giant parking lot.jpg" by Syced, CC0, https://commons.wikimedia.org/wiki/File:Kippenheim_vehicles_logistics_giant_parking_lot.jpg
+s60-002.jpg: "Parking lot at Lake Meridian Park (2025) - 0003.jpg" by Roc0a t3r, CC0, https://commons.wikimedia.org/wiki/File:Parking_lot_at_Lake_Meridian_Park_(2025)_-_0003.jpg
+s60-003.jpg: "Commuters standing platform as subway" by None, cc0 1.0, https://www.rawpixel.com/image/3336780/free-photo-image-cc0-creative-commons
+s60-004.jpg: "Free commuter metro station image" by None, cc0 1.0, https://www.rawpixel.com/image/5923899/photo-image-public-domain-person-free
+s60-005.jpg: "interior crowded subway train" by None, cc0 1.0, https://www.rawpixel.com/image/3304089/free-photo-image-apparel-back-bazaar
+s60-006.jpg: "Woman shooting pictures outdoors" by & WDnet Studio Creation, cc0 1.0, https://www.flickr.com/photos/194923002@N08/54111658145
+s110-001.jpg: "Hotel Lobby" by None, cc0 1.0, https://www.rawpixel.com/image/5969494/hotel-lobby
+s110-002.jpg: "Hands Beverage" by Kristin Hardwick, cc0 1.0, https://stocksnap.io/photo/hands-beverage-RYM2WIKREP
+s110-003.jpg: "Polynesian Hotel lobby at Disney World" by ChrisEdwardsCE, cc0 1.0, https://wordpress.org/photos/photo/81462d6f47/
+s110-004.jpg: "Business People" by Direct Media, cc0 1.0, https://stocksnap.io/photo/business-people-7U1ON2R0FY
+s110-005.jpg: "Business People" by Direct Media, cc0 1.0, https://stocksnap.io/photo/business-people-NOCUN9VX3F
+s110-006.jpg: "Women Meeting" by Kristin Hardwick, cc0 1.0, https://stocksnap.io/photo/women-meeting-BYX4AW8RLB
