@@ -80,7 +80,7 @@ const strOfDay = n => { const d = new Date(n * 864e5); return d.getUTCFullYear()
 
 /* ---------- state ---------- */
 const KEY = 'toeic600.v1';
-const blank = () => ({ v: 1, updatedAt: 0, settings: { rate: 1, newPerDay: 10, theme: 'auto', auto: true, fs: false, mins: 0, exam: '' }, tactics: {}, dict: {}, vq: {}, srs: {}, ans: {}, grammar: {}, tests: [], days: {}, plan: null, planLog: {}, tried: {} });
+const blank = () => ({ v: 1, updatedAt: 0, settings: { rate: 1, newPerDay: 10, theme: 'auto', auto: true, fs: false, mins: 0, exam: '' }, tactics: {}, read: {}, dict: {}, vq: {}, srs: {}, ans: {}, grammar: {}, tests: [], days: {}, plan: null, planLog: {}, tried: {} });
 const norm = o => { const b = blank(); const s = Object.assign(b, o || {}); s.settings = Object.assign(blank().settings, s.settings || {}); return s; };
 const host = window.chrome && window.chrome.webview; // có khi chạy trong file .exe
 let S = (() => {
@@ -188,7 +188,7 @@ function readBackup(text) {
   if (!isObj(o.tried)) o.tried = {};
   o.plan = null; // lập lại theo tiến độ vừa khôi phục
   o.planLog = Object.fromEntries(Object.entries(isObj(o.planLog) ? o.planLog : {}).filter(([k, x]) => /^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(x)).map(([k, x]) => [k, [+x[0] || 0, +x[1] || 0]]));
-  for (const k of ['tactics', 'dict', 'vq']) if (!isObj(o[k])) o[k] = {};
+  for (const k of ['tactics', 'read', 'dict', 'vq']) if (!isObj(o[k])) o[k] = {};
   return norm(o);
 }
 function importData() {
@@ -401,8 +401,8 @@ function unitSub(u) {
     case 'cloze': return a ? 'tốt nhất ' + S.vq[clozeKey(u.ti)] + '%, cần 80%' : 'nhớ từ trong câu, cần đúng 80%';
     case 'track': return a ? 'tốt nhất ' + S.vq[u.ref] + '%, cần 80%' : '15 câu trộn, cần đúng 80%';
     case 'dict': return a ? 'tốt nhất ' + S.dict[u.ref] + '%, cần 70%' : DSET[u.ref].s.length + ' câu, cần đúng 70%';
-    case 'grammar': return POOL[5].filter(id => ITEMS[id].t === u.ref).length + ' câu luyện';
-    case 'tactic': return 'đọc 3 phút';
+    case 'grammar': return Math.min(GMAX, POOL[5].filter(id => ITEMS[id].t === u.ref).length) + ' câu ôn tập';
+    case 'tactic': return 'bài giảng và ôn tập';
     case 'part': case 'sample': return a + '/' + b + ' câu đã làm';
     case 'test': return u.min ? a + '/' + b + ' bài đạt' : '38 câu, 25 phút';
     case 'exam': return '200 câu, 120 phút';
@@ -414,7 +414,8 @@ function unitSub(u) {
 const PMIN = { 1: 5, 2: 5, 3: 8, 4: 8, 5: 6, 6: 8, 7: 12 }; // số phút cho một lượt luyện
 const PQ = { 1: 10, 2: 10, 3: 9, 4: 9, 5: 10, 6: 8, 7: 9 };
 const WMIN = 0.6, RMIN = 0.17; // phút cho một từ mới, một từ ôn
-const uMin = u => ({ tactic: 4, grammar: 8, vquiz: 4, cloze: 5, track: 6, dict: 8, sample: 15, test: 25, exam: 120 })[u.type] || (u.type === 'part' ? PMIN[u.part] : 5);
+const LESSON = { grammar: 8, tactic: 4 }; // bài học chia làm nhiều lần được, nên ngày ít phút vẫn xếp vào
+const uMin = u => ({ tactic: 7, grammar: 12, vquiz: 4, cloze: 5, track: 6, dict: 8, sample: 15, test: 25, exam: 120 })[u.type] || (u.type === 'part' ? PMIN[u.part] : 5);
 const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));
 if (S.plan) S.plan.tasks = S.plan.tasks.filter(t => t.k !== 'unit' || UNIT[t.ref]);
 const examLeft = (day = dayNo()) => S.settings.exam ? dayNo(S.settings.exam) - day : null;
@@ -498,7 +499,7 @@ function buildTasks(c) {
   for (const u of ahead) {
     if (room < 4) break;
     const m = uMin(u);
-    if (['vocab', 'exam', 'wrong', 'master'].includes(u.type) || m > room + 4) continue;
+    if (['vocab', 'exam', 'wrong', 'master'].includes(u.type) || (LESSON[u.type] || m) > room + 4) continue;
     if (u.type === 'test') { if (u.min || has('test') || !c.tested || c.day - c.last < 3) continue; add('mini', m, { why: 'Bài kiểm tra trong lộ trình, giai đoạn ' + u.s }); use('test'); use(u.id); c.last = c.day; continue; }
     if ((u.type === 'vquiz' || u.type === 'cloze') && unseen(TOPIC_WORDS[u.ti]).length) continue; // học hết từ rồi mới kiểm tra
     if (c.day - (S.tried[u.id] ?? -9) < 3) continue; // vừa làm chưa đạt thì vài hôm nữa quay lại
@@ -640,7 +641,7 @@ const examInput = () => '<input type="date" id="exam" aria-label="Ngày thi" min
 /* ---------- UI state ---------- */
 const VIEWS = ['home', 'path', 'vocab', 'practice', 'dictation', 'lessons', 'progress', 'settings'];
 let openLesson = null; // bài cần mở ngay sau khi chuyển sang trang Ngữ pháp
-let ui = { view: 'home', topic: null, lesson: null, stage: null, q: '' };
+let ui = { view: 'home', topic: null, lesson: null, step: null, stage: null, q: '' };
 let vq = null, dc = null; // trắc nghiệm từ, nghe chép
 let sess = null;   // question session
 let fc = null;     // flashcard session
@@ -749,8 +750,11 @@ function startReview(n = 10) {
   if (!ids.length) return;
   startSess('review', ids.sort((a, b) => ITEMS[a].part - ITEMS[b].part), 'Ôn câu sai', { fix: true });
 }
+const GMAX = 12;
 function startGrammar(gid) {
-  const ids = shuffle(POOL[5].filter(id => ITEMS[id].t === gid));
+  // Mỗi lượt tối đa GMAX câu, ưu tiên câu chưa làm rồi tới câu đang sai
+  const rank = id => { const r = qidsOf(ITEMS[id]).map(q => S.ans[q]); return r.some(x => !x) ? 0 : r.some(x => !x.last) ? 1 : 2; };
+  const ids = shuffle(shuffle(POOL[5].filter(id => ITEMS[id].t === gid)).sort((a, b) => rank(a) - rank(b)).slice(0, GMAX));
   startSess('grammar', ids, 'Luyện: ' + GRAM[gid].name, { gid });
 }
 /* Kiểm tra chuyên đề: 15 câu trộn, chia đều các bài trong chuyên đề. */
@@ -1018,16 +1022,98 @@ function vPractice() {
 }
 
 const GLIST = D.tracks.flatMap(t => t.ids.map(id => GRAM[id]));
-function vLessons() {
-  if (ui.lesson) {
-    const g = GRAM[ui.lesson], t = !g && TACT[ui.lesson], x = g || t, list = g ? GLIST : D.tactics, k = list.findIndex(y => y.id === x.id), nx = list[k + 1];
-    const n = g ? POOL[5].filter(id => ITEMS[id].t === g.id).length : 0;
-    return page('<button class="back" data-act="back-lesson">' + ICON.back + 'Tất cả bài học</button><article class="lesson"><h1>' + esc(x.name) + '</h1><ul>' + x.points.map(p => '<li>' + p + '</li>').join('') + '</ul>' +
-      (g ? '<h2>Ví dụ</h2>' + g.ex.map(e => { const [q, a] = e.split('→'); return '<p class="eg">' + esc(q) + (a ? '<b>' + esc(a.trim()) + '</b>' : '') + '</p>'; }).join('') : '') +
-      '<div class="acts">' + (g ? btn('gram-quiz', 'Làm ' + n + ' câu luyện', '', g.id) : t.part ? btn('tact-go', 'Luyện Part ' + t.part + ' ngay', '', t.id) : btn('tact-done', 'Đã đọc xong', '', t.id)) + (nx ? btn('lesson', 'Bài sau: ' + esc(nx.name), 'line', nx.id) : '') + '</div></article>');
+/* Đọc giáo trình viết bằng ký hiệu đầu dòng (xem đầu tệp course1.js) thành ba phần: bài giảng, trường hợp đặc biệt, câu tự kiểm tra. */
+const rich = t => esc(t).replace(/\*([^*]+)\*/g, '<b>$1</b>');
+const VI_CH = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]|___/i;
+function course(id) {
+  const c = { goal: '', main: '', more: '', ask: [] };
+  let part = 'main', ul = [], tb = [];
+  const flush = () => {
+    if (ul.length) c[part] += '<ul>' + ul.map(x => '<li>' + rich(x) + '</li>').join('') + '</ul>';
+    if (tb.length) c[part] += '<div class="ltab"><table><thead><tr>' + tb[0].map(x => '<th scope="col">' + rich(x) + '</th>').join('') + '</tr></thead><tbody>' + tb.slice(1).map(l => '<tr>' + l.map(x => '<td>' + rich(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    ul = []; tb = [];
+  };
+  for (const line of (D.course[id] || '').split('\n').map(l => l.trim()).filter(Boolean)) {
+    if (line === '%%') { flush(); part = 'more'; continue; }
+    const m = line.match(/^([>#|=+x?-])\s+(.*)$/), k = m ? m[1] : '', t = m ? m[2] : line, f = t.split(' :: ');
+    if (k === '-') { if (tb.length) flush(); ul.push(t); continue; }
+    if (k === '|') { if (ul.length) flush(); tb.push(t.replace(/\s*\|$/, '').split('|').map(x => x.trim())); continue; }
+    flush();
+    if (k === '>') c.goal = t;
+    else if (k === '?') c.ask.push(f);
+    else c[part] += k === '#' ? '<h2>' + rich(t) + '</h2>'
+      : k === '=' ? '<div class="eg"><div><p lang="en">' + rich(f[0]) + '</p><p>' + rich(f[1]) + '</p>' + (f[2] ? '<p class="mut">' + rich(f[2]) + '</p>' : '') + '</div>' + (VI_CH.test(f[0]) ? '' : '<button class="spk" data-act="say-line" data-arg="' + esc(f[0].replace(/\*/g, '')) + '" aria-label="Nghe câu ví dụ">' + ICON.spk + '</button>') + '</div>'
+      : k === '+' ? '<p class="tip"><b>Mẹo làm bài</b>' + rich(t) + '</p>'
+      : k === 'x' ? '<dl class="fix"><dt class="nope">Sai</dt><dd>' + rich(f[0]) + '</dd><dt class="yes">Đúng</dt><dd>' + rich(f[1]) + '</dd>' + (f[2] ? '<dt class="mut">Vì sao</dt><dd>' + rich(f[2]) + '</dd>' : '') + '</dl>'
+      : '<p>' + rich(t) + '</p>';
   }
-  const item = (x, i, ok) => '<li><button data-act="lesson" data-arg="' + x.id + '" class="' + (ok ? 'done' : '') + '"><span class="num">' + (ok ? ICON.check : i + 1) + '</span><span class="t"><b>' + esc(x.name) + '</b></span></button></li>';
-  return page(head('Bài học', 'Mỗi bài đọc khoảng 3 phút, có câu luyện đi kèm.') + D.tracks.map(t => { const n = t.ids.filter(id => S.grammar[id]).length, p = +S.vq[t.id] || 0; return '<section class="track"><div class="h2row"><div><h2>' + t.name + '</h2><p class="mut">' + t.goal + '</p></div><div class="acts"><span class="mut">' + n + '/' + t.ids.length + ' bài' + (p ? ', kiểm tra ' + p + '%' : '') + '</span>' + btn('track', 'Kiểm tra 15 câu', 'line sm', t.id) + '</div></div><ol class="units">' + t.ids.map((id, i) => item(GRAM[id], i, S.grammar[id])).join('') + '</ol></section>'; }).join('') + '<h2>Chiến thuật làm bài</h2><ol class="units">' + D.tactics.map((t, i) => item(t, i, S.tactics[t.id])).join('') + '</ol>');
+  flush();
+  return c;
+}
+/* Ba bước của một bài. Bước ôn tập chỉ mở sau khi đã đi qua hai bước giảng; bài học xong rồi thì mở hết. */
+const STEPS = ['Bài giảng', 'Trường hợp đặc biệt', 'Ôn tập'];
+const lessonDone = id => !!(GRAM[id] ? S.grammar[id] : S.tactics[id]);
+const lessonAt = id => ui.step && ui.step.id === id ? ui.step.n : lessonDone(id) ? 1 : Math.max(1, S.read[id] || 1);
+function setStep(id, n) {
+  if (!lessonDone(id) && n > (S.read[id] || 1) + 1) return;
+  ui.step = { id, n };
+  if (n > (S.read[id] || 0)) { S.read[id] = n; save(); }
+  stopAudio(); render(); toTop();
+}
+function vLesson(id) {
+  const g = GRAM[id], x = g || TACT[id], list = g ? GLIST : D.tactics, nx = list[list.findIndex(y => y.id === id) + 1];
+  const c = course(id), at = lessonAt(id), ok = lessonDone(id), far = ok ? 3 : S.read[id] || 1;
+  const steps = '<ol class="lsteps">' + STEPS.map((t, i) => '<li><button data-act="step" data-arg="' + (i + 1) + '"' + (at === i + 1 ? ' aria-current="step"' : '') + (!ok && i + 1 > far + 1 ? ' disabled' : '') + ' class="' + (ok || i + 1 < far ? 'done' : '') + '"><span class="num">' + (ok || i + 1 < far ? ICON.check : i + 1) + '</span>' + t + '</button></li>').join('') + '</ol>';
+  let body;
+  if (at < 3) body = (at === 1 ? '<p class="goal"><b>Học xong bài này bạn sẽ</b>' + rich(c.goal) + '</p>' + c.main : '<p class="lead">Những chỗ quy tắc chung không còn đúng, và lỗi người Việt hay mắc. Đọc kỹ phần này rồi hãy ôn tập.</p>' + c.more) +
+    '<div class="acts">' + (at === 2 ? btn('step', 'Xem lại bài giảng', 'line', 1) : '') + btn('step', 'Tiếp: ' + STEPS[at], '', at + 1) + '</div>';
+  else {
+    const all = g ? POOL[5].filter(q => ITEMS[q].t === id).length : 0, n = Math.min(GMAX, all), fix = D.fix[id] || [];
+    body = '<h2>Tóm tắt cần nhớ</h2><ul>' + x.points.map(p => '<li>' + p + '</li>').join('') + '</ul>' +
+      '<h2>Tự kiểm tra</h2><p class="mut">Tự trả lời trước, rồi bấm vào câu để xem lời giải.</p>' + c.ask.map(([q, a]) => '<details class="chk"><summary>' + rich(q) + '</summary><p>' + rich(a) + '</p></details>').join('') +
+      (fix.length ? '<h2>Sửa lỗi sai</h2><p class="mut">Mỗi câu có chỗ sai. Tự sửa trước, rồi bấm để xem câu đúng.</p>' + fix.map(([a, b, y]) => '<details class="chk"><summary lang="en">' + rich(a) + '</summary><p><b class="yes" lang="en">' + rich(b) + '</b><br>' + rich(y) + '</p></details>').join('') : '') +
+      '<h2>Luyện tập</h2><p>' + (g ? n + ' câu dạng Part 5, có giải thích từng câu. ' + (all > n ? 'Kho có ' + all + ' câu, mỗi lượt lấy ' + n + ' câu và ưu tiên câu chưa làm. ' : '') + 'Làm xong là hoàn thành bài này.' : x.part ? 'Áp dụng ngay cách làm vừa học vào câu Part ' + x.part + '.' : 'Bài này không có câu luyện. Trả lời được các câu trên là đủ.') + '</p>' +
+      '<div class="acts">' + (g ? btn('gram-quiz', 'Làm ' + n + ' câu ôn tập', '', id) : x.part ? btn('tact-go', 'Luyện Part ' + x.part, '', id) : btn('tact-done', 'Hoàn thành bài', '', id)) + (nx ? btn('lesson', 'Bài sau: ' + esc(nx.name), 'line', nx.id) : '') + '</div>';
+  }
+  return page('<button class="back" data-act="back-lesson">' + ICON.back + 'Tất cả bài học</button><article class="lesson"><h1>' + esc(x.name) + '</h1>' + steps + body + '</article>');
+}
+/* Tìm lỗi trong đoạn văn: bấm vào từ nghi là sai, chấm xong biết nhóm kiến thức nào đã vững, nhóm nào cần ôn. */
+const HUNT = Object.fromEntries(D.hunt.map(h => [h.id, h]));
+let hunt = null; // { id, pick: Set số thứ tự từ, done }
+function huntParts(h) { // mỗi đoạn văn là một mảng { w: các từ, tail: dấu câu dính liền, bad: [đúng, bài, vì sao] }
+  let n = 0;
+  return h.text.split('\n').map(p => p.split(/(\[[^\]]+\])/).filter(Boolean).flatMap(x => {
+    const m = x.match(/^\[(.+)\]$/), f = m && m[1].split('|');
+    return m ? [{ w: f[0].split(' ').map(t => [n++, t]), bad: f.slice(1), src: f[0] }] : x.split(/(\s+)/).filter(Boolean).map(t => /[A-Za-z0-9]/.test(t) ? { w: [[n++, t]] } : { raw: t });
+  }));
+}
+function vHunt(id) {
+  const h = HUNT[id]; if (!hunt || hunt.id !== id) hunt = { id, pick: new Set(), done: false };
+  const ps = huntParts(h), all = ps.flat().filter(x => x.bad), hit = x => x.w.some(([i]) => hunt.pick.has(i)), got = all.filter(hit).length;
+  const word = ([i, t]) => hunt.done ? esc(t) : '<button class="hw" data-act="hunt-pick" data-arg="' + i + '" aria-pressed="' + hunt.pick.has(i) + '">' + esc(t) + '</button>';
+  const show = x => x.raw ? esc(x.raw) : !hunt.done ? x.w.map(word).join(' ') : x.bad ? '<del class="' + (hit(x) ? 'yes' : 'nope') + '">' + esc(x.src) + '</del> <b>' + esc(x.bad[0]) + '</b>' : hit(x) ? '<span class="hx">' + word(x.w[0]) + '</span>' : word(x.w[0]);
+  let end;
+  if (!hunt.done) end = '<div class="acts">' + btn('hunt-check', 'Chấm bài', '', '', !hunt.pick.size) + '<span class="mut" id="hunt-n">Đã chọn ' + hunt.pick.size + ' từ</span></div>';
+  else {
+    const extra = ps.flat().filter(x => x.w && !x.bad && hit(x)).length;
+    end = '<h2>Tìm được ' + got + '/' + all.length + ' lỗi' + (extra ? ', chọn nhầm ' + extra + ' từ đúng' : '') + '</h2><p class="mut">Xanh là lỗi bạn tìm ra, đỏ là lỗi bỏ sót, gạch chân là từ đúng bị chọn nhầm.</p>' +
+      '<div class="ltab"><table><thead><tr><th scope="col">Kiến thức</th><th scope="col">Tìm được</th><th scope="col">Kết quả</th></tr></thead><tbody>' + D.huntKinds.map(([name, ids]) => { const l = all.filter(x => ids.includes(x.bad[1])), k = l.filter(hit).length, miss = [...new Set(l.filter(x => !hit(x)).map(x => x.bad[1]))]; return l.length ? '<tr><td>' + name + '</td><td>' + k + '/' + l.length + '</td><td>' + (miss.length ? '<span class="nope">Cần ôn</span> ' + miss.map(g => '<button class="lnk" data-act="lesson" data-arg="' + g + '">' + esc(GRAM[g].name) + '</button>').join('') : '<span class="yes">Đã vững</span>') + '</td></tr>' : ''; }).join('') + '</tbody></table></div>' +
+      '<h2>Giải thích từng lỗi</h2><ul>' + all.map(x => '<li><span class="' + (hit(x) ? 'yes' : 'nope') + '">' + esc(x.src) + '</span> → <b>' + esc(x.bad[0]) + '</b>. ' + esc(x.bad[2]) + '</li>').join('') + '</ul><div class="acts">' + btn('hunt-again', 'Làm lại', 'line') + '</div>';
+  }
+  return page('<button class="back" data-act="back-lesson">' + ICON.back + 'Tất cả bài học</button><article class="lesson"><h1>' + esc(h.name) + '</h1>' + (hunt.done ? '' : '<p class="lead">Đoạn văn có ' + all.length + ' lỗi. Bấm vào từ bạn cho là sai, bấm lần nữa để bỏ chọn, rồi chấm bài.</p>') + '<div class="passage hunt" lang="en">' + ps.map(p => '<p>' + p.map(show).join('') + '</p>').join('') + '</div>' + end + '</article>');
+}
+function huntCheck() {
+  const xs = huntParts(HUNT[hunt.id]).flat().filter(x => x.w), hit = x => x.w.some(([i]) => hunt.pick.has(i)), bad = xs.filter(x => x.bad);
+  hunt.done = true;
+  S.vq[hunt.id] = Math.max(+S.vq[hunt.id] || 0, Math.round(100 * bad.filter(hit).length / (bad.length + xs.filter(x => !x.bad && hit(x)).length)));
+  save(); render(); toTop();
+}
+function vLessons() {
+  if (HUNT[ui.lesson]) return vHunt(ui.lesson);
+  if (ui.lesson) return vLesson(ui.lesson);
+  const hb = h => '<button class="exam hbox" data-act="lesson" data-arg="' + h.id + '"><b>' + esc(h.name) + '</b><span>' + esc(h.goal) + (S.vq[h.id] != null ? ' Tốt nhất ' + S.vq[h.id] + '%.' : '') + '</span></button>';
+  const item = (x, i, ok) => '<li><button data-act="lesson" data-arg="' + x.id + '" class="' + (ok ? 'done' : '') + '"><span class="num">' + (ok ? ICON.check : i + 1) + '</span><span class="t"><b>' + esc(x.name) + '</b>' + (!ok && S.read[x.id] ? '<span>Đang học: ' + STEPS[S.read[x.id] - 1].toLowerCase() + '</span>' : '') + '</span></button></li>';
+  return page(head('Bài học', 'Mỗi bài đi theo ba bước: bài giảng, trường hợp đặc biệt, rồi ôn tập.') + hb(D.hunt[0]) + D.tracks.map(t => { const n = t.ids.filter(id => S.grammar[id]).length, p = +S.vq[t.id] || 0; return '<section class="track"><div class="h2row"><div><h2>' + t.name + '</h2><p class="mut">' + t.goal + '</p></div><div class="acts"><span class="mut">' + n + '/' + t.ids.length + ' bài' + (p ? ', kiểm tra ' + p + '%' : '') + '</span>' + btn('track', 'Kiểm tra 15 câu', 'line sm', t.id) + '</div></div><ol class="units">' + t.ids.map((id, i) => item(GRAM[id], i, S.grammar[id])).join('') + '</ol></section>'; }).join('') + hb(D.hunt[1]) + '<h2>Chiến thuật làm bài</h2><ol class="units">' + D.tactics.map((t, i) => item(t, i, S.tactics[t.id])).join('') + '</ol>');
 }
 
 function vProgress() {
@@ -1049,7 +1135,7 @@ function vSettings() {
   return page(head('Cài đặt') + '<div class="sets">' +
     row('Thời gian học mỗi ngày', 'Trợ lý xếp kế hoạch vừa với số phút này.', seg('mins', s.mins, MINS.map(n => [n, n + ' phút']))) +
     row('Ngày thi', 'Càng gần ngày thi, kế hoạch càng ưu tiên thi thử và ôn câu sai.', '<div class="acts">' + examInput() + (s.exam ? btn('exam-clear', 'Bỏ ngày thi', 'line sm') : '') + '</div>') +
-    row('Toàn màn hình', 'Bấm F11 lúc nào cũng được. App nhớ lựa chọn này cho lần mở sau.', seg('fs', s.fs ? 1 : 0, [[0, 'Cửa sổ'], [1, 'Toàn màn hình']])) +
+    row('Toàn màn hình', 'Bấm F11 để bật hoặc tắt, Esc để thoát. App nhớ lựa chọn này cho lần mở sau.', seg('fs', s.fs ? 1 : 0, [[0, 'Cửa sổ'], [1, 'Toàn màn hình']])) +
     row('Màu nền', 'Theo Windows hoặc cố định.', seg('theme', s.theme, [['auto', 'Theo Windows'], ['light', 'Sáng'], ['dark', 'Tối']])) +
     row('Tốc độ giọng đọc', 'Áp dụng cho mọi phần nghe.', seg('rate', s.rate, [[0.8, 'Chậm'], [1, 'Bình thường'], [1.15, 'Nhanh']])) +
     row('Tự phát phần nghe', 'Phát ngay khi sang câu mới trong Part 1 đến 4.', seg('auto', s.auto ? 1 : 0, [[1, 'Bật'], [0, 'Tắt']])) +
@@ -1057,8 +1143,8 @@ function vSettings() {
     (host ? '<div class="set" id="upd-row">' + updInnerHtml() + '</div>' : '') +
     row('Sao lưu tiến độ', host ? 'App tự ghi ra tệp trên máy và giữ bản sao 14 ngày học gần nhất.' : 'Tiến độ nằm trong trình duyệt này.', '<div class="acts">' + btn('export', 'Tải bản sao lưu', 'line sm') + btn('import', 'Khôi phục', 'line sm') + (host ? btn('open-data', 'Mở thư mục', 'line sm') : '') + '</div>') +
     row('Xóa tiến độ', 'Xóa điểm, từ đã học và lịch sử làm bài.', btn('reset', 'Xóa toàn bộ', 'line sm danger')) + '</div>' +
-    '<h2>Phím tắt</h2><p class="keys"><kbd>A</kbd><kbd>B</kbd><kbd>C</kbd><kbd>D</kbd> chọn đáp án <kbd>Enter</kbd> kiểm tra, câu tiếp <kbd>Space</kbd> nghe, lật thẻ <kbd>←</kbd><kbd>→</kbd> chuyển câu khi thi <kbd>F11</kbd> toàn màn hình</p>' +
-    '<h2>Nguồn dữ liệu</h2><ul class="src"><li>Câu hỏi, bài ngữ pháp và chiến thuật: tự soạn theo dạng đề, không lấy từ đề của ETS.</li><li><a href="https://github.com/kdeppaei/toeic-question-ocean">TOEIC Question Ocean</a>, © 2026 Chun-Hsiung Luo, MIT: 41 bài đọc Part 6 và 7, đã sửa và viết lại giải thích.</li><li><a href="https://newgeneralservicelist.com/toeic-service-list">TOEIC Service List 1.2</a>, Browne và Culligan, CC BY-SA 4.0. Nghĩa và ví dụ do app thêm.</li><li><a href="https://huggingface.co/datasets/kknono668/toeic-vocab-tw">toeic-vocab-tw</a>, CC BY-SA 4.0: từ và câu ví dụ của 12 chủ đề.</li><li><a href="https://tatoeba.org">Tatoeba</a>, CC BY 2.0 FR: câu nghe điền từ, một số bản dịch đã sửa.</li><li><a href="https://github.com/open-dict-data/ipa-dict">ipa-dict</a>, MIT: phiên âm.</li><li><a href="https://github.com/tranngocminhhieu/toeic-600-words-dataset">TOEIC 600 Words</a>, nội dung của <a href="https://tflat.vn">TFLAT</a>, dùng theo sự cho phép: 11 chủ đề "600 từ" (app đã sửa nhiều mục) và giọng đọc của ' + voices('tf') + ' từ.</li><li><a href="https://github.com/lehuymanh/my-tempo">Nhịp</a>: họ từ (từ điển lõi, CC BY-SA 4.0, đã lọc bớt), cụm từ và lưu ý của 96 từ (MIT, © lehuymanh).</li><li><a href="https://www.newgeneralservicelist.com/business-service-list">Business Service List 1.2</a>, Browne và Culligan, CC BY-SA 4.0: danh sách từ của 8 chủ đề kinh doanh. Nghĩa và ví dụ do app soạn.</li><li><a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a>, Apache 2.0: giọng đọc app tự tạo cho ' + voices('kk') + ' từ, ' + Object.keys(EXV).length.toLocaleString('vi-VN') + ' câu ví dụ, bài nghe điền từ và các câu Part 1 đến 4 do app soạn.</li><li>Giọng đọc của ' + voices('sp') + ' từ, 6 đề mẫu Part 1, 2, phần nghe của 4 đề đầy đủ và Part 3, 4 của 5 đề khác: © 2026 <a href="https://www.smart-pens.com">Smart Pens</a>, dùng theo sự cho phép. Lời thoại chép lại, lựa chọn Part 3 và 4, bảng, đáp án và giải thích do app soạn.</li><li><a href="https://github.com/alice51849/lumi-open-data">Lumi open data</a>, CC BY 4.0: bảng quy đổi điểm tham khảo.</li><li>Ảnh Part 1: Unsplash qua Wikimedia Commons, CC0. Phông Be Vietnam Pro: OFL.</li></ul>');
+    '<h2>Phím tắt</h2><p class="keys"><kbd>A</kbd><kbd>B</kbd><kbd>C</kbd><kbd>D</kbd> chọn đáp án <kbd>Enter</kbd> kiểm tra, câu tiếp <kbd>Space</kbd> nghe, lật thẻ <kbd>←</kbd><kbd>→</kbd> chuyển câu khi thi <kbd>F11</kbd> toàn màn hình <kbd>Esc</kbd> thoát toàn màn hình, thoát bài</p>' +
+    '<h2>Nguồn dữ liệu</h2><ul class="src"><li>Câu hỏi, bài ngữ pháp và chiến thuật: tự soạn theo dạng đề, không lấy từ đề của ETS.</li><li>Tham khảo phạm vi kiến thức: Parts of Speech, © 2007 Open School BC. Lời giảng và ví dụ trong app là tự viết.</li><li><a href="https://github.com/kdeppaei/toeic-question-ocean">TOEIC Question Ocean</a>, © 2026 Chun-Hsiung Luo, MIT: 41 bài đọc Part 6 và 7, đã sửa và viết lại giải thích.</li><li><a href="https://newgeneralservicelist.com/toeic-service-list">TOEIC Service List 1.2</a>, Browne và Culligan, CC BY-SA 4.0. Nghĩa và ví dụ do app thêm.</li><li><a href="https://huggingface.co/datasets/kknono668/toeic-vocab-tw">toeic-vocab-tw</a>, CC BY-SA 4.0: từ và câu ví dụ của 12 chủ đề.</li><li><a href="https://tatoeba.org">Tatoeba</a>, CC BY 2.0 FR: câu nghe điền từ, một số bản dịch đã sửa.</li><li><a href="https://github.com/open-dict-data/ipa-dict">ipa-dict</a>, MIT: phiên âm.</li><li><a href="https://github.com/tranngocminhhieu/toeic-600-words-dataset">TOEIC 600 Words</a>, nội dung của <a href="https://tflat.vn">TFLAT</a>, dùng theo sự cho phép: 11 chủ đề "600 từ" (app đã sửa nhiều mục) và giọng đọc của ' + voices('tf') + ' từ.</li><li><a href="https://github.com/lehuymanh/my-tempo">Nhịp</a>: họ từ (từ điển lõi, CC BY-SA 4.0, đã lọc bớt), cụm từ và lưu ý của 96 từ (MIT, © lehuymanh).</li><li><a href="https://www.newgeneralservicelist.com/business-service-list">Business Service List 1.2</a>, Browne và Culligan, CC BY-SA 4.0: danh sách từ của 8 chủ đề kinh doanh. Nghĩa và ví dụ do app soạn.</li><li><a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a>, Apache 2.0: giọng đọc app tự tạo cho ' + voices('kk') + ' từ, ' + Object.keys(EXV).length.toLocaleString('vi-VN') + ' câu ví dụ, bài nghe điền từ và các câu Part 1 đến 4 do app soạn.</li><li>Giọng đọc của ' + voices('sp') + ' từ, 6 đề mẫu Part 1, 2, phần nghe của 4 đề đầy đủ và Part 3, 4 của 5 đề khác: © 2026 <a href="https://www.smart-pens.com">Smart Pens</a>, dùng theo sự cho phép. Lời thoại chép lại, lựa chọn Part 3 và 4, bảng, đáp án và giải thích do app soạn.</li><li><a href="https://github.com/alice51849/lumi-open-data">Lumi open data</a>, CC BY 4.0: bảng quy đổi điểm tham khảo.</li><li>Ảnh Part 1: Unsplash qua Wikimedia Commons, CC0. Phông Be Vietnam Pro: OFL.</li></ul>');
 }
 
 /* ----- question session ----- */
@@ -1114,7 +1200,7 @@ function vResult() {
   const byPart = [1, 2, 3, 4, 5, 6, 7].map(p => { const a = sess.items.flatMap(id => qidsOf(ITEMS[id])).filter(q => Q[q].part === p); return a.length ? '<div><span>Part ' + p + '</span>' + bar(a.filter(q => sess.ans[q] === Q[q].a).length, a.length) + '<b>' + a.filter(q => sess.ans[q] === Q[q].a).length + '/' + a.length + '</b></div>' : ''; }).join('');
   return page('<div class="home"><section class="hero"><p>' + esc(sess.title) + (sess.late ? ', hết giờ nên app tự nộp bài' : r.ms ? ', làm trong ' + clock(r.ms) : '') + '</p>' +
     (test ? '<h1 class="big">' + r.total + '<small>/990</small></h1><p>' + esc(band(r.total)) + '. Nên học từ giai đoạn ' + stageOf(r.total) + ', ' + STAGES[stageOf(r.total) - 1].name + '.</p>' : '<h1 class="big">' + r.c + '<small>/' + r.t + '</small></h1><p>Đúng ' + pc + '%.' + (pc >= 80 ? ' Rất chắc.' : pc >= 60 ? ' Đủ tốt cho mốc 600.' : ' Xem lại giải thích bên dưới rồi làm lại.') + '</p>') +
-    '<div class="acts">' + planBtn('acc') + (test ? btn('go', 'Xem lộ trình', planBtn() ? 'line' : 'acc', 'path') : btn('exit', planBtn() ? 'Đóng' : 'Xong', planBtn() ? 'line' : 'acc')) + (r.wrong.length ? btn('retry', 'Làm lại câu sai', 'line') : '') + '</div></section>' +
+    '<div class="acts">' + planBtn('acc') + (test ? btn('go', 'Xem lộ trình', planBtn() ? 'line' : 'acc', 'path') : btn('exit', planBtn() ? 'Đóng' : 'Xong', planBtn() ? 'line' : 'acc')) + (r.wrong.length ? btn('retry', 'Làm lại câu sai', 'line') : '') + (sess.gid ? btn('relearn', 'Xem lại bài giảng', 'line', sess.gid) : '') + '</div></section>' +
     '<section class="score"><h2>' + (test ? 'Nghe ' + r.L + ', Đọc ' + r.R : 'Theo Part') + '</h2><div class="parts">' + byPart + '</div>' + (test ? '<p class="note">Ước tính từ ' + r.t + ' câu' + (r.t < 100 ? ', sai số còn lớn' : '') + '. ETS quy đổi điểm riêng cho từng đề.</p>' : '') + '</section></div>' +
     (r.wrong.length ? '<h2>' + r.wrong.length + ' câu cần xem lại</h2><ul class="rev">' + r.wrong.map(qid => {
       const q = Q[qid], it = ITEMS[q.item], ch = sess.ans[qid];
@@ -1243,8 +1329,14 @@ app.addEventListener('click', async e => {
     case 'stage': if (ui.view !== 'path') { location.hash = 'path'; setTimeout(() => { ui.stage = +arg; render(); }, 30); } else { ui.stage = +arg; render(); } break;
     case 'topic': ui.topic = +arg; render(); toTop(); break;
     case 'back-topic': ui.topic = null; render(); break;
-    case 'lesson': ui.lesson = arg; render(); toTop(); break;
-    case 'back-lesson': ui.lesson = null; render(); break;
+    case 'lesson': ui.lesson = arg; ui.step = null; hunt = null; stopAudio(); if (!HUNT[arg] && !S.read[arg]) { S.read[arg] = 1; save(); } render(); toTop(); break;
+    case 'back-lesson': ui.lesson = null; stopAudio(); render(); toTop(); break;
+    case 'hunt-pick': { const i = +arg; if (!hunt.pick.delete(i)) hunt.pick.add(i); b.setAttribute('aria-pressed', hunt.pick.has(i)); document.getElementById('hunt-n').textContent = 'Đã chọn ' + hunt.pick.size + ' từ'; app.querySelector('[data-act="hunt-check"]').disabled = !hunt.pick.size; break; }
+    case 'hunt-check': huntCheck(); break;
+    case 'hunt-again': hunt = null; render(); toTop(); break;
+    case 'step': setStep(ui.lesson, +arg); break;
+    case 'say-line': speak([{ v: 'N', t: arg }]); break;
+    case 'relearn': ui.step = { id: arg, n: 1 }; openLesson = arg; go('lessons'); break;
     case 'gram-quiz': startGrammar(arg); break;
     case 'tact-done': { const mine = planLeft().some(t => t.ref === arg); S.tactics[arg] = true; save(); go(mine ? 'home' : 'path'); break; }
     case 'tact-go': S.tactics[arg] = true; save(); startPart(TACT[arg].part); break;
@@ -1302,6 +1394,8 @@ app.addEventListener('click', async e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'F11') { e.preventDefault(); setFs(!S.settings.fs); return; }
   if (dlg.open || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  // Đang toàn màn hình thì Esc chỉ thu nhỏ, kể cả khi con trỏ ở ô nhập. Bấm Esc lần nữa mới thoát bài đang làm.
+  if (e.key === 'Escape' && S.settings.fs) { e.preventDefault(); setFs(false); if (ui.view === 'settings') render(); return; }
   const hit = s => { const b = app.querySelector(s); if (b && !b.disabled) { e.preventDefault(); b.click(); return true; } };
   const act = a => hit('.focus [data-act="' + a + '"]');
   if (e.target.dataset.gap) { if (e.key === 'Enter') { e.preventDefault(); const nx = [...app.querySelectorAll('.gap')].find(x => !x.value.trim()); if (nx && nx !== e.target) nx.focus(); else act('dc-check'); } return; }
@@ -1335,7 +1429,7 @@ if (host) {
 }
 else {
   S.settings.fs = false;
-  document.addEventListener('fullscreenchange', () => { S.settings.fs = !!document.fullscreenElement; document.getElementById('fsl').textContent = S.settings.fs ? 'Thu nhỏ' : 'Toàn màn hình'; });
+  document.addEventListener('fullscreenchange', () => { S.settings.fs = !!document.fullscreenElement; document.getElementById('fsl').textContent = S.settings.fs ? 'Thu nhỏ' : 'Toàn màn hình'; if (ui.view === 'settings') render(); });
 }
 if (!host && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

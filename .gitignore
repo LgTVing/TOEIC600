@@ -2,8 +2,10 @@
 /*.exe
 /*.zip
 
-# Cấu hình cá nhân / file tạm
+# Cấu hình cá nhân / file tạm / tài liệu tham khảo ngoài
 .claude/
 *.tmp
 *.bak
 progress.json
+Parts of Speech.pdf
+Parts of Speech.md
