@@ -9,3 +9,9 @@
 progress.json
 Parts of Speech.pdf
 Parts of Speech.md
+
+# Kokoro cài sẵn trên máy (tạo audio), không đưa lên GitHub
+/tools/kokoro/env/
+/tools/kokoro/model/
+/tools/kokoro/*.log
+/tools/kokoro/__pycache__/

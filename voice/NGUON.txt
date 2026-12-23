@@ -10,3 +10,5 @@ c-*.mp3 (Part 1 đến 4 do app soạn), dc-*.mp3 (nghe chép, câu của Tatoeb
 
 s06-*.mp3, s30-*.mp3, s60-*.mp3, s110-*.mp3: toeic/generated/test-006, test-030, test-060, test-110 của Smart Pens, © 2026 Smart Pens, cùng điều kiện.
 s01-*.mp3 đến s05-*.mp3: Part 3 và 4 của toeic/generated/test-001 đến test-005 của Smart Pens, © 2026 Smart Pens, cùng điều kiện.
+
+Từ 2026-12-24, trong 310 câu Part 1 và 2 của Smart Pens (sp1, sp2, st1 đến st5, và câu 001 đến 031 của s06, s30, s60, s110), phần câu hỏi và đáp án được app đọc lại bằng Kokoro-82M để có quãng nghỉ sau chữ cái A, B, C, D. Lời văn và lời dẫn đầu câu vẫn là của Smart Pens, cùng điều kiện như trên.
