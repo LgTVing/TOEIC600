@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -17,6 +18,8 @@ using Microsoft.Web.WebView2.WinForms;
 static class Program
 {
     public static string DataDir;
+    public static string PatchDir;
+    public static string ActiveVersion = AppMeta.Version;
 
     [STAThread]
     static void Main()
@@ -48,12 +51,85 @@ static class Program
     static void Start()
     {
         Directory.CreateDirectory(DataDir);
+        PatchDir = Path.Combine(DataDir, "patch");
+        InitPatch();
         byte[] dll = Resource("lib/WebView2Loader.dll");
         string dir = Path.Combine(DataDir, "bin"), file = Path.Combine(dir, "WebView2Loader.dll");
         Directory.CreateDirectory(dir);
         if (!File.Exists(file) || new FileInfo(file).Length != dll.Length) File.WriteAllBytes(file, dll);
         CoreWebView2Environment.SetLoaderDllFolderPath(dir);
         Application.Run(new MainForm());
+    }
+
+    /* Dùng thư mục patch nếu nó mới hơn .exe và .exe đủ mới để chạy nó (base.txt); không thì dọn sạch.
+     * patch.old là bản vá liền trước, giữ lại để quay về khi bản vá mới bị lỗi. */
+    public static void InitPatch()
+    {
+        ActiveVersion = AppMeta.Version;
+        try
+        {
+            string old = PatchDir + ".old";
+            // Lần cập nhật trước bị ngắt đúng lúc đổi thư mục: lấy lại bản cũ.
+            if (!Directory.Exists(PatchDir) && Directory.Exists(old)) Directory.Move(old, PatchDir);
+            string verFile = Path.Combine(PatchDir, "version.txt");
+            if (!Directory.Exists(PatchDir) || !File.Exists(verFile)) return;
+            string pvStr = File.ReadAllText(verFile, Encoding.UTF8).Trim().TrimStart('v', 'V');
+            Version pv = Updater.ParseVersion(pvStr);
+            Version bv = Updater.ParseVersion(AppMeta.Version);
+            string baseFile = Path.Combine(PatchDir, "base.txt");
+            Version need = File.Exists(baseFile) ? Updater.ParseVersion(File.ReadAllText(baseFile, Encoding.UTF8)) : null;
+            if (pv != null && bv != null && pv > bv && (need == null || need <= bv))
+            {
+                ActiveVersion = pvStr;
+            }
+            else
+            {
+                try { Directory.Delete(PatchDir, true); } catch { }
+                try { if (Directory.Exists(old)) Directory.Delete(old, true); } catch { }
+            }
+        }
+        catch { }
+    }
+
+    /* Bản vá không mở được giao diện: bỏ nó, quay về bản vá liền trước hoặc nội dung trong .exe.
+     * Ghi lại số bản lỗi để không tự nhắc cập nhật lên đúng bản đó nữa. */
+    public static bool RollbackPatch()
+    {
+        string bad = ActiveVersion;
+        try { File.WriteAllText(BadFile, bad, new UTF8Encoding(false)); } catch { }
+        try { Directory.Delete(PatchDir, true); } catch { }
+        // Không xóa được thì tạm bỏ qua thư mục này trong lần chạy hiện tại.
+        if (Directory.Exists(PatchDir)) { ActiveVersion = AppMeta.Version; PatchDir = null; return true; }
+        InitPatch();
+        return ActiveVersion != bad;
+    }
+
+    static string BadFile { get { return Path.Combine(DataDir, "patch.bad"); } }
+
+    public static bool IsBadVersion(string v)
+    {
+        try { return File.Exists(BadFile) && File.ReadAllText(BadFile, Encoding.UTF8).Trim() == v; }
+        catch { return false; }
+    }
+
+    /* Ưu tiên đọc tài nguyên từ thư mục patch (nếu có bản vá), rồi mới rơi về tài nguyên nhúng trong .exe. */
+    public static byte[] ReadWebAsset(string name)
+    {
+        if (!string.IsNullOrEmpty(PatchDir) && Directory.Exists(PatchDir) && !string.IsNullOrEmpty(name))
+        {
+            string rel = name.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+            if (!rel.Contains("..") && !Path.IsPathRooted(rel))
+            {
+                string root = Path.GetFullPath(PatchDir);
+                if (!root.EndsWith(Path.DirectorySeparatorChar.ToString())) root += Path.DirectorySeparatorChar;
+                string full = Path.GetFullPath(Path.Combine(PatchDir, rel));
+                if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full))
+                {
+                    try { return File.ReadAllBytes(full); } catch { }
+                }
+            }
+        }
+        return Resource("web/" + name);
     }
 
     public static byte[] Resource(string name)
@@ -116,6 +192,12 @@ class MainForm : Form
     const string Origin = "https://toeic.example/";
     readonly WebView2 web = new WebView2();
     Updater updater;
+    string bootScriptId;
+    // Theo dõi trang có mở được không khi đang chạy bản vá (app.js gửi "ready" sau khi vẽ xong).
+    readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer();
+    readonly Stopwatch sinceOpen = new Stopwatch(), sinceLoaded = new Stopwatch();
+    bool ready;
+    string pendingNote;
 
     public MainForm()
     {
@@ -128,8 +210,10 @@ class MainForm : Form
         WindowState = FormWindowState.Maximized;
         web.Dock = DockStyle.Fill;
         Controls.Add(web);
-        updater = new Updater(PostMessage, delegate { Ui(Close); });
-        FormClosing += delegate { updater.Cancel(); };
+        updater = new Updater(PostMessage, delegate { Ui(Close); }, delegate { Ui(ReloadPatched); });
+        watch.Interval = 500;
+        watch.Tick += delegate { CheckOpened(); };
+        FormClosing += delegate { watch.Stop(); updater.Cancel(); };
         Load += async delegate
         {
             try
@@ -142,6 +226,7 @@ class MainForm : Form
                 c.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All);
                 c.WebResourceRequested += Serve;
                 c.WebMessageReceived += OnMessage;
+                c.NavigationCompleted += delegate { if (!ready) sinceLoaded.Start(); };
                 // Liên kết ra ngoài mở bằng trình duyệt mặc định, cửa sổ này chỉ hiển thị app.
                 c.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; OpenOutside(e.Uri); };
                 c.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e)
@@ -149,9 +234,9 @@ class MainForm : Form
                     if (!e.Uri.StartsWith(Origin)) { e.Cancel = true; OpenOutside(e.Uri); }
                 };
                 string saved = Store.Load();
-                await c.AddScriptToExecuteOnDocumentCreatedAsync(
-                    "window.__saved=" + (saved ?? "null") + ";window.__version=" + Updater.JsonStr(AppMeta.Version) + ";");
-                c.Navigate(Origin + "index.html");
+                bootScriptId = await c.AddScriptToExecuteOnDocumentCreatedAsync(
+                    "window.__saved=" + (saved ?? "null") + ";window.__version=" + Updater.JsonStr(Program.ActiveVersion) + ";");
+                Open(Origin + "index.html");
                 web.Focus();
             }
             catch (WebView2RuntimeNotFoundException)
@@ -165,6 +250,42 @@ class MainForm : Form
                 Close();
             }
         };
+    }
+
+    void Open(string url)
+    {
+        ready = false;
+        sinceLoaded.Reset();
+        sinceOpen.Restart();
+        if (Program.ActiveVersion != AppMeta.Version) watch.Start(); else watch.Stop();
+        web.CoreWebView2.Navigate(url);
+    }
+
+    /* Trang đã tải xong 4 giây, hoặc đã chờ 45 giây, mà app.js chưa báo "ready": coi như bản vá lỗi. */
+    void CheckOpened()
+    {
+        if (ready) { watch.Stop(); return; }
+        if (sinceLoaded.ElapsedMilliseconds < 4000 && sinceOpen.ElapsedMilliseconds < 45000) return;
+        watch.Stop();
+        string bad = Program.ActiveVersion;
+        if (!Program.RollbackPatch()) return;
+        pendingNote = "Bản v" + bad + " không mở được nên app đã quay về v" + Program.ActiveVersion + ". Tiến độ học vẫn còn nguyên.";
+        ReloadPatched();
+    }
+
+    async void ReloadPatched()
+    {
+        try
+        {
+            if (IsDisposed || web.CoreWebView2 == null) return;
+            CoreWebView2 c = web.CoreWebView2;
+            if (!string.IsNullOrEmpty(bootScriptId)) c.RemoveScriptToExecuteOnDocumentCreated(bootScriptId);
+            string saved = Store.Load();
+            bootScriptId = await c.AddScriptToExecuteOnDocumentCreatedAsync(
+                "window.__saved=" + (saved ?? "null") + ";window.__version=" + Updater.JsonStr(Program.ActiveVersion) + ";");
+            Open(Origin + "index.html?v=" + Uri.EscapeDataString(Program.ActiveVersion) + "#settings");
+        }
+        catch { }
     }
 
     void Ui(Action act)
@@ -211,7 +332,7 @@ class MainForm : Form
     void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
         string name = Uri.UnescapeDataString(new Uri(e.Request.Uri).AbsolutePath.Substring(1));
-        byte[] b = Program.Resource("web/" + name);
+        byte[] b = Program.ReadWebAsset(name);
         CoreWebView2Environment env = web.CoreWebView2.Environment;
         if (b == null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not Found", ""); return; }
         string ext = Path.GetExtension(name);
@@ -231,13 +352,20 @@ class MainForm : Form
                 return;
             }
         }
-        e.Response = env.CreateWebResourceResponse(new MemoryStream(b), 200, "OK", "Content-Type: " + type + (ext == ".mp3" ? "\r\nAccept-Ranges: bytes" : ""));
+        string extra = ext == ".mp3" ? "\r\nAccept-Ranges: bytes" : "\r\nCache-Control: no-cache";
+        e.Response = env.CreateWebResourceResponse(new MemoryStream(b), 200, "OK", "Content-Type: " + type + extra);
     }
 
     void OnMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (!e.Source.StartsWith(Origin)) return;
         string m = e.TryGetWebMessageAsString();
+        if (m == "ready")
+        {
+            ready = true;
+            if (pendingNote != null) { updater.Report(pendingNote); pendingNote = null; }
+            return;
+        }
         if (m == "open-data") { Process.Start("explorer.exe", "\"" + Program.DataDir + "\""); return; }
         if (m == "fullscreen" || m == "windowed") { FullScreen(m == "fullscreen"); return; }
         if (m == "check-update") { updater.CheckAsync(false); return; }
@@ -251,11 +379,13 @@ class MainForm : Form
     }
 }
 
-/* Kiểm tra và tự cập nhật bản mới từ GitHub Releases (dùng redirect /releases/latest để không bị giới hạn API). */
+/* Kiểm tra và tự cập nhật bản mới từ GitHub Releases.
+ * Ưu tiên tải bản vá nhẹ patch.zip (nếu Release có đính kèm); không có thì tự rơi về tải TOEIC600.exe đầy đủ. */
 class Updater
 {
     readonly Action<string> send;
     readonly Action restartApp;
+    readonly Action reloadPatched;
     volatile bool checking;
     volatile bool downloading;
     volatile bool cancelled;
@@ -263,13 +393,15 @@ class Updater
 
     string latestTag;
     string latestVerStr;
-    string downloadUrl;
+    string patchUrl;
+    string exeUrl;
     public string ReleaseUrl { get; private set; }
 
-    public Updater(Action<string> send, Action restartApp)
+    public Updater(Action<string> send, Action restartApp, Action reloadPatched)
     {
         this.send = send;
         this.restartApp = restartApp;
+        this.reloadPatched = reloadPatched;
     }
 
     public void CheckAsync(bool auto)
@@ -281,26 +413,30 @@ class Updater
         {
             try
             {
+                string curVerStr = Program.ActiveVersion;
                 string tag = GetLatestTag();
                 if (string.IsNullOrEmpty(tag))
                 {
-                    if (!auto) Emit("{\"state\":\"uptodate\",\"current\":" + JsonStr(AppMeta.Version) + ",\"latest\":" + JsonStr(AppMeta.Version) + "}");
+                    if (!auto) Emit("{\"state\":\"uptodate\",\"current\":" + JsonStr(curVerStr) + ",\"latest\":" + JsonStr(curVerStr) + "}");
                     return;
                 }
-                Version cur = ParseVersion(AppMeta.Version);
+                Version cur = ParseVersion(curVerStr);
                 Version lat = ParseVersion(tag);
                 string cleanLat = tag.TrimStart('v', 'V');
                 if (cur != null && lat != null && lat > cur)
                 {
                     latestTag = tag;
                     latestVerStr = cleanLat;
-                    ReleaseUrl = "https://github.com/" + AppMeta.Repo + "/releases/tag/" + Uri.EscapeDataString(tag);
-                    downloadUrl = "https://github.com/" + AppMeta.Repo + "/releases/download/" + Uri.EscapeDataString(tag) + "/TOEIC600.exe";
-                    Emit("{\"state\":\"available\",\"current\":" + JsonStr(AppMeta.Version) + ",\"latest\":" + JsonStr(cleanLat) + ",\"tag\":" + JsonStr(tag) + ",\"url\":" + JsonStr(ReleaseUrl) + "}");
+                    string escTag = Uri.EscapeDataString(tag);
+                    if (auto && Program.IsBadVersion(cleanLat)) return; // bản này đã từng lỗi trên máy này, chỉ báo khi người dùng tự kiểm tra
+                    ReleaseUrl = "https://github.com/" + AppMeta.Repo + "/releases/tag/" + escTag;
+                    patchUrl = "https://github.com/" + AppMeta.Repo + "/releases/download/" + escTag + "/patch.zip";
+                    exeUrl = "https://github.com/" + AppMeta.Repo + "/releases/download/" + escTag + "/TOEIC600.exe";
+                    Emit("{\"state\":\"available\",\"current\":" + JsonStr(curVerStr) + ",\"latest\":" + JsonStr(cleanLat) + ",\"tag\":" + JsonStr(tag) + ",\"url\":" + JsonStr(ReleaseUrl) + "}");
                 }
                 else if (!auto)
                 {
-                    Emit("{\"state\":\"uptodate\",\"current\":" + JsonStr(AppMeta.Version) + ",\"latest\":" + JsonStr(cleanLat) + ",\"tag\":" + JsonStr(tag) + "}");
+                    Emit("{\"state\":\"uptodate\",\"current\":" + JsonStr(curVerStr) + ",\"latest\":" + JsonStr(cleanLat) + ",\"tag\":" + JsonStr(tag) + "}");
                 }
             }
             catch (Exception)
@@ -315,26 +451,52 @@ class Updater
 
     public void InstallAsync()
     {
-        if (downloading || string.IsNullOrEmpty(downloadUrl)) return;
+        if (downloading || string.IsNullOrEmpty(exeUrl)) return;
         downloading = true;
         cancelled = false;
         Emit("{\"state\":\"downloading\",\"pct\":0,\"mb\":\"0.0\",\"totalMb\":\"\",\"tag\":" + JsonStr(latestTag) + "}");
         Thread t = new Thread((ThreadStart)delegate
         {
+            string patchZip = Path.Combine(Program.DataDir, "patch.zip.part");
             string curExe = Application.ExecutablePath;
-            string dir = Path.GetDirectoryName(curExe);
-            string newExe = Path.Combine(dir, Path.GetFileName(curExe) + ".new");
+            string newExe = Path.Combine(Path.GetDirectoryName(curExe), Path.GetFileName(curExe) + ".new");
             try
             {
-                DownloadFile(downloadUrl, newExe);
+                // Thử tải bản vá nhẹ patch.zip trước; nếu Release không có patch.zip (404) thì tải TOEIC600.exe đầy đủ.
+                bool hasPatch = TryDownloadPatch(patchUrl, patchZip);
+                if (cancelled)
+                {
+                    SafeDelete(patchZip);
+                    EmitAvailable();
+                    return;
+                }
+                // Gói vá sai số phiên bản, hoặc cần .exe mới hơn: bỏ qua, tải bản đầy đủ.
+                if (hasPatch && !PatchFits(patchZip, latestVerStr))
+                {
+                    SafeDelete(patchZip);
+                    hasPatch = false;
+                }
+                if (hasPatch)
+                {
+                    Emit("{\"state\":\"applying\",\"tag\":" + JsonStr(latestTag) + "}");
+                    if (string.IsNullOrEmpty(Program.PatchDir)) Program.PatchDir = Path.Combine(Program.DataDir, "patch");
+                    ApplyPatchZip(patchZip, Program.PatchDir, latestVerStr);
+                    SafeDelete(patchZip);
+                    Program.ActiveVersion = latestVerStr;
+                    Thread.Sleep(150);
+                    reloadPatched();
+                    return;
+                }
+
+                DownloadFile(exeUrl, newExe);
                 if (cancelled)
                 {
                     SafeDelete(newExe);
-                    Emit("{\"state\":\"available\",\"current\":" + JsonStr(AppMeta.Version) + ",\"latest\":" + JsonStr(latestVerStr) + ",\"tag\":" + JsonStr(latestTag) + ",\"url\":" + JsonStr(ReleaseUrl) + "}");
+                    EmitAvailable();
                     return;
                 }
                 FileInfo fi = new FileInfo(newExe);
-                if (!fi.Exists || fi.Length < 1024 * 1024 || !HasExeHeader(newExe))
+                if (!fi.Exists || fi.Length < 1024 * 1024 || !HasHeader(newExe, 0x4D, 0x5A))
                 {
                     SafeDelete(newExe);
                     throw new Exception("Tệp tải về không hợp lệ. Hãy thử lại hoặc tải trực tiếp từ GitHub.");
@@ -346,25 +508,116 @@ class Updater
             }
             catch (UnauthorizedAccessException)
             {
+                SafeDelete(patchZip);
                 SafeDelete(newExe);
                 Emit("{\"state\":\"error\",\"msg\":" + JsonStr("Không có quyền ghi đè tại thư mục hiện tại. Hãy bấm Xem thay đổi để tải thủ công.") + "}");
             }
             catch (Exception ex)
             {
+                SafeDelete(patchZip);
                 SafeDelete(newExe);
-                if (cancelled)
-                {
-                    Emit("{\"state\":\"available\",\"current\":" + JsonStr(AppMeta.Version) + ",\"latest\":" + JsonStr(latestVerStr) + ",\"tag\":" + JsonStr(latestTag) + ",\"url\":" + JsonStr(ReleaseUrl) + "}");
-                }
-                else
-                {
-                    Emit("{\"state\":\"error\",\"msg\":" + JsonStr(ex.Message) + "}");
-                }
+                if (cancelled) EmitAvailable();
+                else Emit("{\"state\":\"error\",\"msg\":" + JsonStr(ex.Message) + "}");
             }
             finally { activeReq = null; downloading = false; }
         });
         t.IsBackground = true;
         t.Start();
+    }
+
+    void EmitAvailable()
+    {
+        Emit("{\"state\":\"available\",\"current\":" + JsonStr(Program.ActiveVersion) + ",\"latest\":" + JsonStr(latestVerStr) + ",\"tag\":" + JsonStr(latestTag) + ",\"url\":" + JsonStr(ReleaseUrl) + "}");
+    }
+
+    bool TryDownloadPatch(string url, string destination)
+    {
+        try
+        {
+            DownloadFile(url, destination);
+            return true;
+        }
+        catch (WebException wex)
+        {
+            HttpWebResponse resp = wex.Response as HttpWebResponse;
+            if (resp != null && resp.StatusCode == HttpStatusCode.NotFound)
+            {
+                SafeDelete(destination);
+                return false;
+            }
+            throw;
+        }
+    }
+
+    /* version.txt trong gói phải đúng số bản phát hành, base.txt là bản .exe cũ nhất chạy được gói này. */
+    static bool PatchFits(string zipPath, string versionStr)
+    {
+        if (!HasHeader(zipPath, 0x50, 0x4B)) throw new Exception("Gói cập nhật patch.zip không hợp lệ.");
+        using (ZipArchive arc = ZipFile.OpenRead(zipPath))
+        {
+            Version inside = ParseVersion(ZipText(arc, "version.txt")), want = ParseVersion(versionStr);
+            Version need = ParseVersion(ZipText(arc, "base.txt")), exe = ParseVersion(AppMeta.Version);
+            return inside != null && inside == want && need != null && need <= exe;
+        }
+    }
+
+    static string ZipText(ZipArchive arc, string name)
+    {
+        ZipArchiveEntry e = arc.GetEntry(name);
+        if (e == null) return null;
+        using (StreamReader r = new StreamReader(e.Open(), Encoding.UTF8)) return r.ReadToEnd().Trim();
+    }
+
+    /* Giải nén patch.zip vào thư mục tạm rồi thay cả thư mục patch. Bản vá liền trước giữ ở patch.old để quay về khi lỗi. */
+    static void ApplyPatchZip(string zipPath, string targetDir, string versionStr)
+    {
+        if (!File.Exists(zipPath) || !HasHeader(zipPath, 0x50, 0x4B))
+            throw new Exception("Gói cập nhật patch.zip không hợp lệ.");
+
+        string staging = targetDir + ".staging";
+        string backupOld = targetDir + ".old";
+        SafeDeleteDir(staging);
+        Directory.CreateDirectory(staging);
+
+        string stagingRoot = Path.GetFullPath(staging);
+        if (!stagingRoot.EndsWith(Path.DirectorySeparatorChar.ToString())) stagingRoot += Path.DirectorySeparatorChar;
+
+        int extracted = 0;
+        using (ZipArchive arc = ZipFile.OpenRead(zipPath))
+        {
+            foreach (ZipArchiveEntry entry in arc.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.Name)) continue; // thư mục rỗng
+                string rel = entry.FullName.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+                if (rel.Contains("..") || Path.IsPathRooted(rel)) continue;
+                string dest = Path.GetFullPath(Path.Combine(staging, rel));
+                if (!dest.StartsWith(stagingRoot, StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                entry.ExtractToFile(dest, true);
+                extracted++;
+            }
+        }
+        if (extracted == 0)
+        {
+            SafeDeleteDir(staging);
+            throw new Exception("Gói cập nhật patch.zip trống.");
+        }
+        File.WriteAllText(Path.Combine(staging, "version.txt"), versionStr, new UTF8Encoding(false));
+
+        SafeDeleteDir(backupOld);
+        bool moved = Directory.Exists(targetDir);
+        if (moved) Directory.Move(targetDir, backupOld);
+        try { Directory.Move(staging, targetDir); }
+        catch
+        {
+            if (moved) try { Directory.Move(backupOld, targetDir); } catch { }
+            throw;
+        }
+    }
+
+    static void SafeDeleteDir(string dir)
+    {
+        try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
     }
 
     public void Cancel()
@@ -409,7 +662,14 @@ class Updater
                 }
             }
             output.Flush();
+            // Mất mạng giữa chừng có thể kết thúc êm mà không báo lỗi, nên phải so đủ số byte.
+            if (total > 0 && received != total) throw new IOException("Tải chưa hết tệp vì mạng bị ngắt. Hãy thử lại.");
         }
+    }
+
+    public void Report(string msg)
+    {
+        Emit("{\"state\":\"error\",\"msg\":" + JsonStr(msg) + ",\"current\":" + JsonStr(Program.ActiveVersion) + "}");
     }
 
     static string GetLatestTag()
@@ -432,7 +692,7 @@ class Updater
         }
     }
 
-    static Version ParseVersion(string raw)
+    public static Version ParseVersion(string raw)
     {
         if (string.IsNullOrEmpty(raw)) return null;
         string s = raw.Trim().TrimStart('v', 'V');
@@ -450,11 +710,11 @@ class Updater
         return new Version(nums[0], nums[1], nums[2], nums[3]);
     }
 
-    static bool HasExeHeader(string path)
+    static bool HasHeader(string path, byte b0, byte b1)
     {
         using (FileStream fs = File.OpenRead(path))
         {
-            return fs.ReadByte() == 0x4D && fs.ReadByte() == 0x5A;
+            return fs.ReadByte() == b0 && fs.ReadByte() == b1;
         }
     }
 

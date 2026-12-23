@@ -49,6 +49,18 @@ for (const p of [1, 2, 3, 4]) for (const it of D.bank['p' + p]) {
   else Q[it.id] = { qid: it.id, part: p, item: it.id, q: it.q || null, o: it.o, a: it.a, e: it.e };
   (BANK[it.n] = BANK[it.n] || []).push(it.id);
 }
+/* Vì sao từng đáp án sai lại sai (why5.js, why12.js, ...): Q[mã].w[vị trí đáp án sau khi xáo] = lý do. */
+{
+  const src = {}; // đáp án theo thứ tự gốc
+  for (const p of [1, 2, 5]) for (const it of D['p' + p]) src[it.id] = it;
+  for (const p of [3, 4, 6, 7]) for (const it of D['p' + p]) it.qs.forEach((x, i) => { src[x.id || it.id + '-' + i] = x; });
+  for (const [pre, text] of D.why || []) for (const line of text.trim().split('\n')) {
+    const [id, ...why] = line.split('|'), q = Q[pre + id], s = src[pre + id];
+    if (!q || why.length !== s.o.length - 1) { console.warn('why: sai dòng ' + pre + id); continue; }
+    q.w = [];
+    s.o.filter((_, i) => i !== s.a).forEach((o, i) => { q.w[q.o.indexOf(o)] = why[i]; });
+  }
+}
 const qidsOf = it => it.kind === 'single' ? [it.id] : it.qs.map((x, i) => x.id || it.id + '-' + i);
 const WORDS = {}, TOPIC_WORDS = [];
 const TOPICS = D.topics.map(t => ({ name: t.name, words: t.words, tsl: false }));
@@ -1155,7 +1167,18 @@ function optBtns(qid, letters) {
 }
 function explHtml(qid) {
   const q = Q[qid], ok = sess.ans[qid] === q.a;
-  return '<div class="expl ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Đúng.' : 'Chưa đúng, đáp án ' + L4[q.a] + '.') + '</b> ' + esc(q.e) + '</div>';
+  return '<div class="expl ' + (ok ? 'ok' : 'no') + '">' + whyHtml(q, sess.ans[qid]) + '</div>';
+}
+/* Thứ tự: vì sao đáp án đã chọn sai, vì sao đáp án đúng là đúng, rồi các đáp án còn lại. */
+function whyHtml(q, ch) {
+  const ok = ch === q.a, w = q.w || [], name = i => '<b>' + L4[i] + '. <span lang="en">' + esc(q.o[i]) + '</span></b>';
+  // Tên đáp án đã đứng ngay trước nên bỏ phần lặp lại ở đầu lý do: "quit: quit là" thành "quit: là"
+  const bare = i => { const o = q.o[i] + ' ', t = w[i].slice(o.length); return w[i].startsWith(o) && /^(là|không|đi với|dùng|chỉ|cần|nghĩa|phải|đã|luôn) /.test(t) ? t : w[i]; };
+  const dot = h => h.replace(/\.<\/span>/, '</span>');
+  const rest = q.o.map((_, i) => i).filter(i => i !== q.a && i !== ch && w[i]);
+  return (!ok && ch != null ? '<p><span class="nope">Bạn chọn</span> ' + name(ch) + (w[ch] ? '<br>Vì sao sai: ' + esc(w[ch]) : '') + '</p>' : '') +
+    '<p><span class="yes">' + (ok ? 'Đúng rồi,' : 'Đáp án đúng') + '</span> ' + name(q.a) + '<br>Vì sao đúng: ' + esc(q.e) + '</p>' +
+    (rest.length ? '<div class="rest"><span>' + (ok ? 'Vì sao các đáp án khác sai' : 'Các đáp án còn lại') + '</span><ul>' + rest.map(i => '<li>' + dot(name(i)) + ': ' + esc(bare(i)) + '</li>').join('') + '</ul></div>' : '');
 }
 function answerSheet() {
   let n = 0, out = '', last = 0;
@@ -1204,7 +1227,7 @@ function vResult() {
     '<section class="score"><h2>' + (test ? 'Nghe ' + r.L + ', Đọc ' + r.R : 'Theo Part') + '</h2><div class="parts">' + byPart + '</div>' + (test ? '<p class="note">Ước tính từ ' + r.t + ' câu' + (r.t < 100 ? ', sai số còn lớn' : '') + '. ETS quy đổi điểm riêng cho từng đề.</p>' : '') + '</section></div>' +
     (r.wrong.length ? '<h2>' + r.wrong.length + ' câu cần xem lại</h2><ul class="rev">' + r.wrong.map(qid => {
       const q = Q[qid], it = ITEMS[q.item], ch = sess.ans[qid];
-      return '<li>' + (it.part === 1 ? '<img src="img/' + it.img + '" alt="" loading="lazy">' : '') + '<div><span class="mut">Part ' + q.part + (it.title || it.label ? ', ' + esc(it.title || it.label) : '') + '</span>' + (q.q ? '<b>' + nl(q.q) + '</b>' : '') + (q.gfx ? gfxHtml(it.g) : '') + '<p class="yes">' + L4[q.a] + '. ' + esc(q.o[q.a]) + '</p><p class="nope">' + (ch == null ? 'Bạn bỏ trống' : L4[ch] + '. ' + esc(q.o[ch])) + '</p><p>' + esc(q.e) + '</p></div></li>';
+      return '<li>' + (it.part === 1 ? '<img src="img/' + it.img + '" alt="" loading="lazy">' : '') + '<div><span class="mut">Part ' + q.part + (it.title || it.label ? ', ' + esc(it.title || it.label) : '') + '</span>' + (q.q ? '<b>' + nl(q.q) + '</b>' : '') + (q.gfx ? gfxHtml(it.g) : '') + (ch == null ? '<p class="nope">Bạn bỏ trống</p>' : '') + whyHtml(q, ch) + '</div></li>';
     }).join('') + '</ul>' : ''));
 }
 
@@ -1422,6 +1445,7 @@ loadSession();
 setSync(true);
 render();
 if (host) {
+  host.postMessage('ready'); // báo giao diện đã mở được; thiếu dòng này thì app coi bản vá là lỗi và quay về bản trước
   if (S.settings.fs) setFs(true, false);
   const un = document.getElementById('upd-note');
   if (un) un.addEventListener('click', () => go('settings'));

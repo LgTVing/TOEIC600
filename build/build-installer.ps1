@@ -28,12 +28,14 @@ $cfgFile = Join-Path $env:TEMP ("toeic_cfg_" + [Guid]::NewGuid().ToString('N') +
 @"
 static class InstallerConfig
 {
+    public const string Repo = "$Repo";
     public const string DownloadUrl = "$url";
 }
 "@ | Set-Content -Path $cfgFile -Encoding UTF8
 
 try {
   & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 `
+    "/reference:System.IO.Compression.dll" "/reference:System.IO.Compression.FileSystem.dll" `
     "/out:$Out" "/win32icon:$PSScriptRoot\app.ico" "/win32manifest:$PSScriptRoot\app.manifest" `
     "$PSScriptRoot\Installer.cs" "$cfgFile"
   if ($LASTEXITCODE -ne 0) { throw 'Biên dịch trình cài đặt lỗi.' }

@@ -4,8 +4,11 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -139,15 +142,33 @@ class SetupForm : Form
     void RunInstall()
     {
         string tempPath = Path.Combine(installDir, ExeName + ".part");
+        string patchZip = Path.Combine(installDir, "patch.zip.part");
         try
         {
             Directory.CreateDirectory(installDir);
-            DownloadFile(InstallerConfig.DownloadUrl, tempPath);
+            bool usedFallback = false;
+            try
+            {
+                DownloadFile(InstallerConfig.DownloadUrl, tempPath);
+            }
+            catch (WebException wex)
+            {
+                HttpWebResponse r = wex.Response as HttpWebResponse;
+                if (r != null && r.StatusCode == HttpStatusCode.NotFound && !cancelled)
+                {
+                    SetStatus("Đang tìm bản đầy đủ gần nhất trên GitHub...", "");
+                    string fallbackUrl = FindLatestExeAssetUrl();
+                    if (string.IsNullOrEmpty(fallbackUrl)) throw;
+                    usedFallback = true;
+                    DownloadFile(fallbackUrl, tempPath);
+                }
+                else throw;
+            }
             if (cancelled) { SafeDelete(tempPath); FinishCancelled(); return; }
 
             // Kiểm tra tệp tải về thực sự là tệp .exe hợp lệ (tránh trang HTML lỗi)
             FileInfo fi = new FileInfo(tempPath);
-            if (!fi.Exists || fi.Length < 1024 * 1024 || !HasExeHeader(tempPath))
+            if (!fi.Exists || fi.Length < 1024 * 1024 || !HasHeader(tempPath, 0x4D, 0x5A))
             {
                 SafeDelete(tempPath);
                 throw new Exception("Tệp tải về không hợp lệ. Hãy kiểm tra lại link phát hành trên GitHub Releases.");
@@ -160,6 +181,12 @@ class SetupForm : Form
 
             if (File.Exists(exePath)) File.Delete(exePath);
             File.Move(tempPath, exePath);
+
+            // Nếu bản phát hành mới nhất chỉ đính kèm patch.zip, tự tải luôn bản vá đó vào thư mục patch.
+            if (usedFallback && !cancelled)
+            {
+                TryInstallLatestPatch(patchZip);
+            }
 
             CreateShortcut(
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppName + ".lnk"),
@@ -177,6 +204,7 @@ class SetupForm : Form
         catch (Exception ex)
         {
             SafeDelete(tempPath);
+            SafeDelete(patchZip);
             if (cancelled) { FinishCancelled(); return; }
 
             string msg = ex.Message;
@@ -250,29 +278,103 @@ class SetupForm : Form
                         int permille = (int)Math.Min(1000, (received * 1000L) / total);
                         double pct = (received * 100.0) / total;
                         string status = string.Format("Đang tải {0}... ({1:0.#}%)", AppName, pct);
-                        string detail = string.Format("{0:0.0} MB / {1:0.0} MB  •  {2:0.1} MB/s",
+                        string detail = string.Format("{0:0.0} MB / {1:0.0} MB  •  {2:0.0} MB/s",
                             received / 1048576.0, total / 1048576.0, speedMb);
                         SetProgress(permille, status, detail);
                     }
                     else
                     {
                         string status = string.Format("Đang tải {0}...", AppName);
-                        string detail = string.Format("Đã tải {0:0.0} MB  •  {1:0.1} MB/s",
+                        string detail = string.Format("Đã tải {0:0.0} MB  •  {1:0.0} MB/s",
                             received / 1048576.0, speedMb);
                         SetStatus(status, detail);
                     }
                 }
             }
             output.Flush();
+            if (total > 0 && received != total) throw new IOException("Tải chưa hết tệp vì mạng bị ngắt. Hãy thử lại.");
         }
         currentReq = null;
     }
 
-    static bool HasExeHeader(string path)
+    static bool HasHeader(string path, byte b0, byte b1)
     {
         using (FileStream fs = File.OpenRead(path))
         {
-            return fs.ReadByte() == 0x4D && fs.ReadByte() == 0x5A; // "MZ"
+            return fs.ReadByte() == b0 && fs.ReadByte() == b1;
+        }
+    }
+
+    string FindLatestExeAssetUrl()
+    {
+        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/" + InstallerConfig.Repo + "/releases?per_page=15");
+        req.UserAgent = "TOEIC600-Setup/1.0";
+        req.Timeout = 15000;
+        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+        {
+            string json = sr.ReadToEnd();
+            Match m = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+/TOEIC600\\.exe)\"");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+    }
+
+    void TryInstallLatestPatch(string patchZip)
+    {
+        try
+        {
+            string latestTag = GetLatestReleaseTag();
+            string patchUrl = "https://github.com/" + InstallerConfig.Repo + "/releases/latest/download/patch.zip";
+            SetStatus("Đang tải bản vá mới nhất...", "");
+            DownloadFile(patchUrl, patchZip);
+            if (cancelled || !File.Exists(patchZip) || !HasHeader(patchZip, 0x50, 0x4B)) { SafeDelete(patchZip); return; }
+
+            string patchDir = Path.Combine(installDir, "patch");
+            string staging = patchDir + ".staging";
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+            Directory.CreateDirectory(staging);
+            string root = Path.GetFullPath(staging);
+            if (!root.EndsWith(Path.DirectorySeparatorChar.ToString())) root += Path.DirectorySeparatorChar;
+            using (ZipArchive arc = ZipFile.OpenRead(patchZip))
+            {
+                foreach (ZipArchiveEntry e in arc.Entries)
+                {
+                    if (string.IsNullOrEmpty(e.Name)) continue;
+                    string rel = e.FullName.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+                    if (rel.Contains("..") || Path.IsPathRooted(rel)) continue;
+                    string dest = Path.GetFullPath(Path.Combine(staging, rel));
+                    if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    e.ExtractToFile(dest, true);
+                }
+            }
+            // Gói vá phải ghi đúng số bản phát hành. Phần cần .exe từ bản nào (base.txt) do app tự kiểm tra khi mở.
+            string verFile = Path.Combine(staging, "version.txt");
+            string inside = File.Exists(verFile) ? File.ReadAllText(verFile, Encoding.UTF8).Trim() : "";
+            if (string.IsNullOrEmpty(latestTag) || inside != latestTag.TrimStart('v', 'V')) { Directory.Delete(staging, true); return; }
+            try { if (Directory.Exists(patchDir)) Directory.Delete(patchDir, true); } catch { }
+            Directory.Move(staging, patchDir);
+        }
+        catch { }
+        finally { SafeDelete(patchZip); }
+    }
+
+    static string GetLatestReleaseTag()
+    {
+        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://github.com/" + InstallerConfig.Repo + "/releases/latest");
+        req.UserAgent = "TOEIC600-Setup/1.0";
+        req.AllowAutoRedirect = false;
+        req.Timeout = 15000;
+        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+        {
+            string loc = resp.Headers["Location"];
+            if (string.IsNullOrEmpty(loc)) return null;
+            int idx = loc.IndexOf("/releases/tag/", StringComparison.OrdinalIgnoreCase);
+            if (idx < 0) return null;
+            string tag = loc.Substring(idx + "/releases/tag/".Length);
+            int q = tag.IndexOfAny(new char[] { '?', '#', '/' });
+            if (q >= 0) tag = tag.Substring(0, q);
+            return Uri.UnescapeDataString(tag).Trim();
         }
     }
 
