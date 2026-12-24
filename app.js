@@ -14,13 +14,27 @@ const PARTS = {
   4: { name: 'Part 4', full: 'Bài nói ngắn', sk: 'L', desc: 'Nghe thông báo, tin nhắn, bản tin, trả lời 3 câu hỏi.' },
   5: { name: 'Part 5', full: 'Điền vào câu', sk: 'R', desc: 'Chọn từ đúng cho câu có chỗ trống. Phần dễ ăn điểm nhất.' },
   6: { name: 'Part 6', full: 'Điền vào đoạn văn', sk: 'R', desc: 'Điền 4 chỗ trống trong e-mail, thông báo, có 1 câu chèn.' },
-  7: { name: 'Part 7', full: 'Đọc hiểu', sk: 'R', desc: 'Đọc đoạn đơn, đoạn kép hoặc đoạn ba, trả lời câu hỏi.' }
+  7: { name: 'Part 7', full: 'Đọc hiểu', sk: 'R', desc: 'Đọc đoạn đơn, đoạn kép hoặc đoạn ba, trả lời câu hỏi.' },
+  /* VNU-TEST bậc 3 và 4: 11 đến 14 là bài đọc, 15 đến 18 là bài nghe, xem vnu.js và vnu2.js */
+  11: { name: 'VNU Đọc', full: 'Biển báo, thông báo', sk: 'R', desc: 'Chọn câu có nghĩa giống biển báo hoặc thông báo ngắn.' },
+  12: { name: 'VNU Đọc', full: 'Điền từ vào bài đọc', sk: 'R', desc: 'Chọn từ hoặc cụm từ cho từng chỗ trống trong một bài.' },
+  13: { name: 'VNU Đọc', full: 'Đúng hay sai', sk: 'R', desc: 'Đọc một bài và quyết định từng nhận định đúng hay sai.' },
+  14: { name: 'VNU Đọc', full: 'Đọc hiểu', sk: 'R', desc: 'Từ vựng, chi tiết, suy luận, mục đích của bài.' },
+  15: { name: 'VNU Nghe', full: 'Đoạn ngắn', sk: 'L', desc: 'Nghe đoạn ngắn, trả lời một câu hỏi.' },
+  16: { name: 'VNU Nghe', full: 'Hội thoại ngắn', sk: 'L', desc: 'Nghe hội thoại ngắn, trả lời một câu hỏi.' },
+  17: { name: 'VNU Nghe', full: 'Đoạn dài, đúng hay sai', sk: 'L', desc: 'Nghe đoạn dài, xét từng nhận định.' },
+  18: { name: 'VNU Nghe', full: 'Đoạn dài, chọn đáp án', sk: 'L', desc: 'Nghe đoạn dài, trả lời ba câu hỏi.' }
 };
+const TP = [1, 2, 3, 4, 5, 6, 7], VP = [11, 12, 13, 14], VL = [15, 16, 17, 18], VNU = D.vnu;
+const isAud = p => p <= 4 || p >= 15;
+const VT = Object.fromEntries(VNU.tests.map(t => [t.id, t])); // đề thi thử VNU theo mã
 const HOW = {
   1: 'Nhìn ảnh, nghe 4 câu và chọn câu tả đúng nhất.', 2: 'Nghe câu hỏi và chọn câu trả lời phù hợp nhất.', 3: 'Nghe đoạn hội thoại rồi trả lời các câu hỏi.', 4: 'Nghe bài nói rồi trả lời các câu hỏi.',
-  5: 'Chọn từ đúng để điền vào chỗ trống.', 6: 'Đọc đoạn văn và chọn từ hoặc câu còn thiếu cho từng chỗ trống.', 7: 'Đọc văn bản rồi trả lời các câu hỏi.'
+  5: 'Chọn từ đúng để điền vào chỗ trống.', 6: 'Đọc đoạn văn và chọn từ hoặc câu còn thiếu cho từng chỗ trống.', 7: 'Đọc văn bản rồi trả lời các câu hỏi.',
+  11: 'Chọn câu có nghĩa giống với biển báo hoặc thông báo.', 12: 'Đọc cả bài rồi chọn từ thích hợp cho từng chỗ trống.', 13: 'Đọc bài, chọn True nếu nhận định đúng, False nếu sai.', 14: 'Đọc bài rồi chọn đáp án đúng nhất cho từng câu.',
+  15: 'Đọc trước câu hỏi, nghe rồi chọn đáp án đúng.', 16: 'Đọc trước câu hỏi, nghe hội thoại rồi chọn đáp án đúng.', 17: 'Nghe rồi chọn True nếu nhận định đúng, False nếu sai.', 18: 'Đọc trước các câu hỏi, nghe rồi chọn đáp án đúng nhất.'
 };
-const ITEMS = {}, Q = {}, POOL = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+const ITEMS = {}, Q = {}, POOL = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 11: [], 12: [], 13: [], 14: [], 15: [], 16: [], 17: [], 18: [] };
 /* Xáo thứ tự đáp án cố định theo mã câu, để đáp án đúng không dồn vào (A). */
 function seeded(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function mix(qid, o, a, e) {
@@ -39,6 +53,15 @@ for (const p of [3, 4, 6, 7]) for (const it of D['p' + p]) {
   ITEMS[it.id] = { ...it, label: it.kind || '', part: p, kind: 'set' };
   it.qs.forEach((x, i) => { const qid = x.id || it.id + '-' + i, m = x.keep ? x : mix(qid, x.o, x.a, x.e); Q[qid] = { qid, gfx: x.gfx, ins: x.ins, part: p, item: it.id, q: x.q, o: m.o, a: m.a, e: m.e }; });
   POOL[p].push(it.id);
+}
+/* VNU. Bài thuộc đề thi (bank) không đưa vào phần luyện, để lúc thi thử còn mới. */
+for (const p of VP.concat(VL)) for (const it of VNU['p' + p] || []) {
+  if (!it.qs) { const m = it.keep ? it : mix(it.id, it.o, it.a, it.e); ITEMS[it.id] = { ...it, o: m.o, part: p, kind: 'single' }; Q[it.id] = { qid: it.id, part: p, item: it.id, q: p === 11 ? null : it.q, o: m.o, a: m.a, e: m.e }; }
+  else {
+    ITEMS[it.id] = { ...it, label: '', part: p, kind: 'set' };
+    it.qs.forEach((x, i) => { const qid = it.id + '-' + i, m = x.keep ? x : mix(qid, x.o, x.a, x.e); Q[qid] = { qid, part: p, item: it.id, q: x.q, o: m.o, a: m.a, e: m.e }; });
+  }
+  if (!it.bank) POOL[p].push(it.id);
 }
 /* Kho đề thi (data7.js): chỉ dùng khi tạo đề mới, không đưa vào phần luyện tập. BANK[số câu] là các bài có cùng vị trí trong đề. */
 const BANK = {};
@@ -71,11 +94,15 @@ for (let g = 0; g < TSL_N; g++) {
   TOPICS.push({ name: 'Nhóm tần suất ' + (g + 1), sub: 'Từ thứ ' + (a + 1) + ' đến ' + b + ' theo tần suất', words: TSL.slice(a, b), tsl: true });
 }
 const TSL_GROUPS = TOPICS.length - TSL_START;
+/* Từ VNU xếp sau cùng để số thứ tự các chủ đề cũ không đổi. Từ đã có ở chủ đề khác vẫn hiện ở đây và dùng chung tiến độ. */
+const VT0 = TOPICS.length;
+VNU.topics.forEach(([name, l, lv]) => TOPICS.push({ lv, name: 'VNU: ' + name, words: l.trim().split('\n'), tsl: false, all: true }));
+const VTI = TOPICS.map((t, i) => i).slice(VT0);
 TOPICS.forEach((t, ti) => {
   TOPIC_WORDS[ti] = [];
-  t.words.forEach(s => { const [w, pos, vi, ex] = s.split('|'); if (WORDS[w]) return; WORDS[w] = { w, pos, vi, ex, ti }; TOPIC_WORDS[ti].push(w); });
+  t.words.forEach(s => { const [w, pos, vi, ex] = s.split('|'); if (WORDS[w]) { if (t.all) TOPIC_WORDS[ti].push(w); return; } WORDS[w] = { w, pos, vi, ex, ti }; TOPIC_WORDS[ti].push(w); });
 });
-const ALL_WORDS = TOPIC_WORDS.flat();
+const ALL_WORDS = [...new Set(TOPIC_WORDS.flat())];
 const IPA = window.TOEIC_IPA || {};
 const VOICE = window.TOEIC_VOICE || {};
 const EXV = window.TOEIC_EXV || {};
@@ -92,7 +119,7 @@ const strOfDay = n => { const d = new Date(n * 864e5); return d.getUTCFullYear()
 
 /* ---------- state ---------- */
 const KEY = 'toeic600.v1';
-const blank = () => ({ v: 1, updatedAt: 0, settings: { rate: 1, newPerDay: 10, theme: 'auto', auto: true, fs: false, mins: 0, exam: '' }, tactics: {}, read: {}, dict: {}, vq: {}, srs: {}, ans: {}, grammar: {}, tests: [], days: {}, plan: null, planLog: {}, tried: {} });
+const blank = () => ({ v: 1, updatedAt: 0, settings: { rate: 1, newPerDay: 10, theme: 'auto', auto: true, fs: false, mins: 0, exam: '', vnuOn: false, vnu: '', vnuLv: 3 }, vt: [], wr: {}, sp: {}, pet: {}, tactics: {}, read: {}, dict: {}, vq: {}, srs: {}, ans: {}, grammar: {}, tests: [], days: {}, plan: null, planLog: {}, tried: {} });
 const norm = o => { const b = blank(); const s = Object.assign(b, o || {}); s.settings = Object.assign(blank().settings, s.settings || {}); return s; };
 const host = window.chrome && window.chrome.webview; // có khi chạy trong file .exe
 let S = (() => {
@@ -108,6 +135,7 @@ function save() {
   S.updatedAt = Date.now();
   const keys = Object.keys(S.days).sort(); while (keys.length > 120) delete S.days[keys.shift()];
   if (S.tests.length > 60) S.tests = S.tests.slice(-60);
+  if (S.vt.length > 60) S.vt = S.vt.slice(-60);
   try { localStorage.setItem(KEY, JSON.stringify(S)); if (!host) setSync(true); } catch (e) { if (!host) setSync(false); }
   if (host) host.postMessage('save:' + JSON.stringify(S));
 }
@@ -196,7 +224,11 @@ function readBackup(text) {
   if (!isObj(o) || o.v !== 1 || ![o.srs, o.ans, o.days, o.grammar].every(isObj) || !Array.isArray(o.tests)) throw new Error('bad backup');
   o.tests = o.tests.map(t => ({ t: +t.t || 0, kind: String(t.kind), L: +t.L || 0, R: +t.R || 0, total: +t.total || 0, c: +t.c || 0, n: +t.n || 0, exam: +t.exam || undefined }));
   const st = o.settings || {};
-  o.settings = { rate: [0.8, 1, 1.15].includes(st.rate) ? st.rate : 1, newPerDay: [5, 10, 15, 20].includes(st.newPerDay) ? st.newPerDay : 10, theme: ['light', 'dark'].includes(st.theme) ? st.theme : 'auto', auto: st.auto !== false, fs: S.settings.fs, mins: MINS.includes(st.mins) ? st.mins : 0, exam: /^\d{4}-\d\d-\d\d$/.test(st.exam) ? st.exam : '' };
+  o.settings = { rate: [0.8, 1, 1.15].includes(st.rate) ? st.rate : 1, newPerDay: [5, 10, 15, 20].includes(st.newPerDay) ? st.newPerDay : 10, theme: ['light', 'dark'].includes(st.theme) ? st.theme : 'auto', auto: st.auto !== false, fs: S.settings.fs, mins: MINS.includes(st.mins) ? st.mins : 0, exam: /^\d{4}-\d\d-\d\d$/.test(st.exam) ? st.exam : '', vnuOn: st.vnuOn === true, vnu: /^\d{4}-\d\d-\d\d$/.test(st.vnu) ? st.vnu : '', vnuLv: st.vnuLv === 4 ? 4 : 3 };
+  o.vt = (Array.isArray(o.vt) ? o.vt : []).map(t => ({ t: +t.t || 0, e: String(t.e || 1), c: +t.c || 0, n: +t.n || 25, pt: +t.pt || 0 }));
+  o.wr = Object.fromEntries(Object.entries(isObj(o.wr) ? o.wr : {}).filter(([, x]) => isObj(x)).map(([k, x]) => [k, { t: String(x.t || ''), d: +x.d || 0 }]));
+  o.sp = Object.fromEntries(Object.entries(isObj(o.sp) ? o.sp : {}).map(([k, x]) => [k, +x || 0]));
+  o.pet = Object.fromEntries(Object.entries(isObj(o.pet) ? o.pet : {}).filter(([k, x]) => /^[1-4]$/.test(k) && isObj(x) && isObj(x.a) && isObj(x.s)).map(([k, x]) => [k, { a: Object.fromEntries(Object.entries(x.a).map(([q, v]) => [q, String(v)])), s: Object.fromEntries(Object.entries(x.s).map(([q, v]) => [q, +v || 0])) }]));
   if (!isObj(o.tried)) o.tried = {};
   o.plan = null; // lập lại theo tiến độ vừa khôi phục
   o.planLog = Object.fromEntries(Object.entries(isObj(o.planLog) ? o.planLog : {}).filter(([k, x]) => /^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(x)).map(([k, x]) => [k, [+x[0] || 0, +x[1] || 0]]));
@@ -223,6 +255,7 @@ function setPlaying(v) {
   playing = v;
   document.querySelectorAll('[data-act="play"],[data-act="dc-play"]').forEach(b => { b.setAttribute('aria-label', v ? 'Dừng' : 'Nghe'); b.innerHTML = v ? ICON.stop : ICON.play; });
   const st = document.getElementById('aud-st'); if (st) st.textContent = v ? 'Đang phát...' : 'Bấm để nghe';
+  segLabel();
 }
 function stopAudio() {
   spTok++;
@@ -261,7 +294,7 @@ const sayWord = w => sayFile(VOICE[w], [{ v: 'N', t: w }]);
 const playItem = it => sayFile(it.mp3 || 'c-' + it.id, linesOf(it), true);
 const sayEx = w => sayFile(EXV[w] && 'ex-' + EXV[w], [{ v: 'N', t: WORDS[w].ex }]);
 function sayFile(f, lines, long) {
-  const tts = () => speak(lines);
+  const tts = () => lines.length ? speak(lines) : audioNote('Không mở được audio của bài này.');
   if (!f) { tts(); return; }
   stopAudio();
   const tok = spTok, back = () => { if (tok === spTok) { clip = null; tts(); } };
@@ -300,10 +333,34 @@ function audioNote(t) { const n = document.getElementById('aud-note'); if (n) n.
 function linesOf(it) {
   if (it.part === 1) return it.o.map((o, i) => ({ v: i % 2 ? 'M' : 'W', t: '(' + L4[i] + ') ' + o }));
   if (it.part === 2) return [{ v: 'W', t: it.q }].concat(it.o.map((o, i) => ({ v: 'M', t: '(' + L4[i] + ') ' + o })));
-  return it.lines.map(([s, t]) => ({ v: s, t }));
+  return (it.lines || []).map(([s, t]) => ({ v: s, t }));
 }
-function txHtml(it) {
+/* Đề nghe của ĐHNN: một tệp mp3 có nhiều đoạn, segs ghi giây bắt đầu và kết thúc của từng đoạn. Có qid thì chỉ lấy đoạn của câu đó. */
+function segHtml(it, qid) {
+  let n = 0;
+  return it.segs.map((g, k) => {
+    const a = n, ids = qidsOf(it).slice(n, n += g.n);
+    if (qid && !ids.includes(qid)) return '';
+    return '<div class="doan"><div><b>' + (qid ? '' : g.n > 1 ? 'Câu ' + (a + 1) + ' đến ' + n : 'Câu ' + (a + 1)) + '</b><button class="btn line sm" data-act="seg" data-arg="' + it.id + ':' + k + '">Nghe đoạn này</button></div>' +
+      g.lines.map(([w, t]) => '<p>' + (w && g.lines.length > 1 ? '<span class="sp">' + esc(w) + ':</span> ' : '') + esc(t) + '</p>').join('') + '</div>';
+  }).join('');
+}
+let segOn = '';
+const segLabel = () => document.querySelectorAll('[data-act=seg]').forEach(b => { b.textContent = playing && segOn === b.dataset.arg ? 'Dừng' : 'Nghe đoạn này'; });
+function playSeg(arg) {
+  if (playing && segOn === arg) { stopAudio(); return; }
+  const [id, k] = arg.split(':'), it = ITEMS[id], [from, to] = it.segs[k].t;
+  sayFile(it.mp3, [], true);
+  segOn = arg; segLabel();
+  const c = clip;
+  c.addEventListener('loadedmetadata', () => { c.currentTime = from; }, { once: true });
+  const end = () => { if (c.currentTime < to) return; c.removeEventListener('timeupdate', end); if (clip === c) { segOn = ''; pauseClip(); } };
+  c.addEventListener('timeupdate', end);
+}
+function txHtml(it, qid) {
+  if (it.segs) return segHtml(it, qid);
   const who = { M: 'Nam', W: 'Nữ', N: it.part === 3 ? 'Nam 2' : '' };
+  if (it.part >= 15 && new Set(it.lines.map(l => l[0])).size === 1) who.M = who.W = '';
   if (it.part === 1) return it.o.map((o, i) => '<p><b>(' + L4[i] + ')</b> ' + esc(o) + '</p>').join('');
   if (it.part === 2) return '<p><span class="sp">Hỏi:</span> ' + esc(it.q) + '</p>' + it.o.map((o, i) => '<p><b>(' + L4[i] + ')</b> ' + esc(o) + '</p>').join('');
   return it.lines.map(([s, t]) => '<p>' + (who[s] ? '<span class="sp">' + who[s] + ':</span> ' : '') + esc(t) + '</p>').join('');
@@ -423,19 +480,50 @@ function unitSub(u) {
 }
 
 /* ---------- trợ lý học tập: mỗi ngày xếp một danh sách việc vừa với số phút người học có ---------- */
-const PMIN = { 1: 5, 2: 5, 3: 8, 4: 8, 5: 6, 6: 8, 7: 12 }; // số phút cho một lượt luyện
-const PQ = { 1: 10, 2: 10, 3: 9, 4: 9, 5: 10, 6: 8, 7: 9 };
+const PMIN = { 1: 5, 2: 5, 3: 8, 4: 8, 5: 6, 6: 8, 7: 12, 11: 5, 12: 6, 13: 6, 14: 8 }; // số phút cho một lượt luyện
+const PQ = { 1: 10, 2: 10, 3: 9, 4: 9, 5: 10, 6: 8, 7: 9, 11: 7, 12: 8, 13: 10, 14: 5 };
 const WMIN = 0.6, RMIN = 0.17; // phút cho một từ mới, một từ ôn
 const LESSON = { grammar: 8, tactic: 4 }; // bài học chia làm nhiều lần được, nên ngày ít phút vẫn xếp vào
 const uMin = u => ({ tactic: 7, grammar: 12, vquiz: 4, cloze: 5, track: 6, dict: 8, sample: 15, test: 25, exam: 120 })[u.type] || (u.type === 'part' ? PMIN[u.part] : 5);
 const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));
-if (S.plan) S.plan.tasks = S.plan.tasks.filter(t => t.k !== 'unit' || UNIT[t.ref]);
+if (S.plan) S.plan.tasks = S.plan.tasks.filter(t => t.k === 'unit' ? UNIT[t.ref] : t.k === 'vexam' ? VT[t.ref] : t.k === 'vwr' ? VNU.write.some(w => w.id === t.ref) : t.k === 'vsp' ? VNU.speak.some(x => x.id === t.ref) : true);
+const vtName = t => 'Thi thử ' + (t.sk === 'L' ? 'nghe' : 'đọc') + ' VNU bậc ' + t.lv + ', ' + t.name.replace(/^Đề (đọc|nghe) /, 'Đề ');
 const examLeft = (day = dayNo()) => S.settings.exam ? dayNo(S.settings.exam) - day : null;
 const dm = n => { const [, m, d] = strOfDay(n).split('-'); return d + '/' + m; };
 const wday = n => (n + 4) % 7; // 0 là Chủ nhật
 const WD = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const isReal = t => t.kind === 'mini' || t.kind === 'full';
 const tDay = t => { const d = new Date(t.t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+
+/* Ngày còn lại tới bài thi VNU; null khi chưa đặt ngày, đang tắt hoặc đã thi xong. */
+const vnuLeft = (day = dayNo()) => S.settings.vnuOn && S.settings.vnu && dayNo(S.settings.vnu) >= day ? dayNo(S.settings.vnu) - day : null;
+const vnuOn = (day = dayNo()) => S.settings.vnuOn && (!S.settings.vnu || dayNo(S.settings.vnu) >= day);
+const lv = () => S.settings.vnuLv === 4 ? 4 : 3, ofLv = x => (x.lv || 3) === lv();
+/* Bài học: bậc 4 học bài riêng trước rồi dùng lại các bài điền từ, đúng sai, đọc hiểu của bậc 3. */
+/* Từ bậc 4 chỉ đưa vào khi đang ôn bậc 4. */
+const vtis = () => VTI.filter(i => TOPICS[i].lv !== 4 || lv() === 4);
+const vles = () => { const l = D.tactics.filter(t => t.vnu); return lv() === 4 ? l.filter(t => t.lv === 4).concat(l.filter(t => ['n2', 'n3', 'n4', 'n10', 'n11'].includes(t.id))) : l.filter(t => t.lv !== 4); };
+const vparts = () => lv() === 4 ? [12, 13, 14] : VP;
+const SPEAK = Object.fromEntries(VNU.speak.map(x => [x.id, x])), TLES = D.tactics.filter(t => !t.vnu), WRITE = Object.fromEntries(VNU.write.map(w => [w.id, w]));
+const vBest = e => S.vt.filter(t => String(t.e) === e).reduce((m, t) => Math.max(m, t.pt), -1);
+/* Việc ôn VNU chiếm khoảng hai phần ba số phút: bài học, đề đọc mỗi tuần, bài viết cách ngày, còn lại luyện phần đúng ít nhất. */
+/* Đề ít làm nhất của bậc đang ôn, xen kẽ đọc và nghe. */
+function nextVt(c) {
+  const l = VNU.tests.filter(ofLv), r = l.filter(t => t.sk === 'R'), h = l.filter(t => t.sk === 'L'), all = r.flatMap((t, i) => [t, h[i]]).concat(h.slice(r.length)).filter(Boolean);
+  const n = t => S.vt.filter(x => String(x.e) === t.id).length + (c.vx[t.id] || 0);
+  return all.reduce((a, b) => n(b) < n(a) ? b : a);
+}
+function vnuTasks(c, add, has, use) {
+  c.vx = c.vx || {}; let room = c.B * 0.67; const left = vnuLeft(c.day), put = (k, min, x) => { add(k, min, x); room -= min; }, why = left != null ? 'Còn ' + left + ' ngày là thi VNU bậc ' + lv() : 'Bạn đang ôn thi VNU bậc ' + lv();
+  const les = vles().find(t => !S.tactics[t.id] && !has(t.id)), ls = c.vlast ?? (S.vt.length ? tDay(S.vt[S.vt.length - 1]) : -999);
+  if (les) { put('vles', 7, { ref: les.id, why }); use(les.id); }
+  const nt = nextVt(c);
+  if (c.B >= 45 && !has('vexam') && c.day - ls >= (left != null && left <= 14 ? 3 : 7) && (!les || (left != null && left <= 7))) { c.vx[nt.id] = (c.vx[nt.id] || 0) + 1; put('vexam', nt.mins, { ref: nt.id, why: why + '. Làm trọn một đề để quen giờ' }); c.vlast = c.day; return; }
+  if (c.day % 2 === 0 && room >= 18 && !has('vwr')) { const w = VNU.write.filter(w => ofLv(w) && !(S.wr[w.id] || {}).d && !has(w.id))[0]; if (w) { put('vwr', w.mins, { ref: w.id, why: 'Phần viết chiếm một phần tư điểm' }); use(w.id); } }
+  if (c.day % 2 && room >= 14 && !has('vsp')) { const x = VNU.speak.find(x => ofLv(x) && !S.sp[x.id] && !has('sp' + x.id)); if (x) { put('vsp', 8, { ref: x.id, why: 'Phần nói chiếm một phần tư điểm' }); use('sp' + x.id); } }
+  const ps = vparts().filter(p => !has('part' + p)).map(p => ({ p, a: (partStat(p).acc ?? 40) + ((p * 3 + c.day) % 4) * 10 })).sort((x, y) => x.a - y.a);
+  for (const { p } of ps) if (room >= PMIN[p] - 1) put('part', PMIN[p], { ref: p, why });
+}
 
 /* Phần yếu nhất: Part có từ 10 câu trở lên và đúng dưới 75%. */
 function weakPart() {
@@ -451,6 +539,7 @@ function weakGram() {
 /* Từ mới lấy theo chủ đề đang học trong lộ trình, hết mới lấy ngoài. */
 function nextWords(n) {
   const s = curStage(), out = new Set();
+  if (vnuOn()) for (const ti of vtis()) unseen(TOPIC_WORDS[ti]).forEach(w => out.add(w)); // đang ôn VNU thì học từ VNU trước
   for (const u of UNITS.filter(u => u.type === 'vocab' && u.s >= s)) { if (out.size >= n) break; unseen(TOPIC_WORDS[u.ti]).forEach(w => out.add(w)); }
   if (out.size < n) unseen().forEach(w => out.add(w));
   return [...out].slice(0, n);
@@ -475,22 +564,25 @@ function buildTasks(c) {
   const has = k => c.used.has(k), use = k => c.used.set(k, (c.used.get(k) || 0) + 1);
   const dueN = Math.min(c.due, 40, Math.max(10, Math.floor(c.B * 0.4 / RMIN)));
   const review = () => { if (dueN && !has('due')) add('due', dueN * RMIN, { n: dueN, left: c.due - dueN, why: c.due > dueN ? 'Có ' + c.due + ' từ đến hạn, hôm nay ôn trước ' + dueN + ' từ' : 'Đến lúc sắp quên, ôn bây giờ là nhớ lâu nhất' }); };
-  if (left === 0) return out; // ngày thi: không giao việc
+  const vn = vnuOn(c.day), vl = vnuLeft(c.day);
+  if (left === 0 || vl === 0) return out; // ngày thi: không giao việc
+  if (vl === 1) { review(); return out; }
   if (left === 1) { review(); if (!has('s14') && !S.tactics.s14) add('unit', 4, { ref: 's14', why: 'Mai thi rồi. Chỉ đọc nhẹ, không học thêm phần mới' }); return out; }
-  if (!c.tested && !has('place')) add('place', 15, { why: 'Trợ lý cần biết trình độ để xếp bài đúng sức' });
+  if (vn) { review(); vnuTasks(c, add, has, use); }
+  if (!c.tested && !has('place') && (!vn || room >= 15)) add('place', 15, { why: 'Trợ lý cần biết trình độ để xếp bài đúng sức' });
 
   // Thi thử 200 câu: Chủ nhật hoặc ngày rảnh từ 90 phút, khi lộ trình đã tới đề thi hoặc còn dưới 4 tuần
   const ahead = UNITS.filter(u => u.s >= c.stage && !unitDone(u) && !has(u.id));
   const near = left != null && left > 2 && left <= 28, exam = ahead.find(u => u.type === 'exam');
   const reach = exam && ahead.findIndex(u => u === exam) < 6;
-  if (c.tested && !has('test') && (wday(c.day) === 0 || c.B >= 90) && c.B >= 45 && c.day - c.lastFull >= 7 && (near || reach)) {
+  if (!vn && c.tested && !has('test') && (wday(c.day) === 0 || c.B >= 90) && c.B >= 45 && c.day - c.lastFull >= 7 && (near || reach)) {
     review();
     const n = exam ? exam.n : examRuns(1).length <= examRuns(2).length ? 1 : 2;
     add('exam', 120, { ref: n, why: near ? 'Còn ' + left + ' ngày là thi, mỗi tuần nên làm một đề trọn vẹn' : 'Lộ trình đã tới đề thi thử. Hôm nay chỉ cần làm đề này' });
     use('test'); if (exam) use(exam.id); c.last = c.lastFull = c.day;
     return out;
   }
-  review();
+  if (!vn) review();
   // Từ mới: giảm khi từ ôn bị dồn hoặc sát ngày thi
   let nw = Math.min(c.npd, Math.floor(c.B * 0.7)), w1 = '';
   if (c.due > 120) nw = 0; else if (c.due > 60) { nw = Math.ceil(nw / 2); w1 = 'Giảm một nửa vì từ cần ôn đang dồn lại'; }
@@ -499,7 +591,7 @@ function buildTasks(c) {
   if (nw > 0 && !has('new') && (out.every(t => t.k !== 'place') || room >= nw * WMIN)) { add('new', nw * WMIN, { n: nw, why: w1 }); c.unseen -= nw; }
 
   const gap = left != null && left <= 21 ? 5 : c.B >= 30 ? 7 : 14;
-  if (c.tested && !has('test') && c.day - c.last >= gap) { add('mini', 25, { why: 'Đã ' + (c.day - c.last) + ' ngày chưa kiểm tra. Kết quả giúp chỉnh kế hoạch tuần tới' }); use('test'); c.last = c.day; }
+  if (c.tested && !has('test') && c.day - c.last >= gap && (!vn || room >= 25)) { add('mini', 25, { why: 'Đã ' + (c.day - c.last) + ' ngày chưa kiểm tra. Kết quả giúp chỉnh kế hoạch tuần tới' }); use('test'); c.last = c.day; }
   if (c.wrong >= 5 && !has('fix') && room >= 5 && (c.B >= 30 || c.day % 2)) { const big = c.wrong > 40 && room >= 24; add('fix', big ? 12 : 6, { n: big ? 20 : 10, why: 'Còn ' + c.wrong + ' câu sai. Làm lại để không mất điểm ở lỗi cũ' }); use('fix'); }
   if (!c.sim && !has('weak') && room >= 6 && (c.B >= 45 || c.day % 2 === 0)) {
     const g = weakGram(), p = weakPart();
@@ -536,7 +628,7 @@ function ctxNow(B) {
   return { day, B, used: new Map(), due: dueWords().length, wrong: wrongQids().length, nw: (S.days[todayStr()] || {}).nw || 0, npd: S.settings.newPerDay, unseen: unseen().length, stage: curStage(),
     last: at(real.length ? real : S.tests), lastFull: at(full), tested: S.tests.length > 0 };
 }
-const taskKey = t => t.k === 'part' ? 'part' + t.ref : t.k === 'unit' || t.k === 'gram' ? t.ref : t.k === 'mini' || t.k === 'exam' ? 'test' : t.k;
+const taskKey = t => t.k === 'part' ? 'part' + t.ref : t.k === 'unit' || t.k === 'gram' || t.k === 'vles' ? t.ref : t.k === 'mini' || t.k === 'exam' ? 'test' : t.k;
 /* Lập kế hoạch hôm nay. Lập lại trong ngày thì giữ việc đã xong và chỉ xếp phần phút còn lại. */
 function makePlan(B) {
   const old = S.plan && S.plan.d === todayStr() ? S.plan : null, kept = old ? old.tasks.filter(t => t.fin) : [], skip = old ? old.skip : [];
@@ -570,6 +662,10 @@ function planSync() {
     else if (t.k === 'exam') t.fin = tests.some(x => x.kind === 'full');
     else if (t.k === 'unit') t.fin = unitDone(UNIT[t.ref]);
     else if (t.k === 'fix') t.fin = !wrongQids().length;
+    else if (t.k === 'vles') t.fin = !!S.tactics[t.ref];
+    else if (t.k === 'vexam') t.fin = S.vt.some(x => x.t >= S.plan.ct);
+    else if (t.k === 'vsp') t.fin = (S.sp[t.ref] || 0) >= S.plan.ct;
+    else if (t.k === 'vwr') t.fin = ((S.wr[t.ref] || {}).d || 0) >= S.plan.ct;
   }
 }
 /* Một lượt bài vừa kết thúc. Trắc nghiệm chưa đạt vẫn tính là xong việc hôm nay, bài đó sẽ quay lại hôm sau. */
@@ -588,12 +684,17 @@ function taskName(t) {
     case 'mini': return 'Mini test 38 câu';
     case 'exam': return 'Thi thử Đề ' + t.ref;
     case 'gram': return 'Xem lại: ' + GRAM[t.ref].name;
-    case 'part': return 'Luyện Part ' + t.ref + ', ' + PARTS[t.ref].full;
+    case 'part': return 'Luyện ' + PARTS[t.ref].name + ', ' + PARTS[t.ref].full;
+    case 'vles': return TACT[t.ref].name;
+    case 'vexam': return vtName(VT[t.ref]);
+    case 'vsp': return 'Nói VNU. ' + SPEAK[t.ref].name;
+    case 'vwr': return 'Viết VNU. ' + WRITE[t.ref].name;
     default: return UNIT[t.ref].name;
   }
 }
 function taskWhy(t) {
   if (t.k !== 'new' || t.why) return t.why;
+  if (vnuOn() && vtis().some(ti => unseen(TOPIC_WORDS[ti]).length)) return 'Từ hay gặp trong đề VNU';
   const w = nextWords(1)[0]; const tp = w && TOPICS[WORDS[w].ti]; return tp ? (tp.tsl || /^600/.test(tp.name) ? '' : 'Chủ đề ') + tp.name : 'Theo lộ trình';
 }
 function runTask(t) {
@@ -607,6 +708,10 @@ function runTask(t) {
     case 'exam': startExam(t.ref); break;
     case 'gram': openLesson = t.ref; go('lessons'); break;
     case 'part': startPart(t.ref); break;
+    case 'vles': openLesson = t.ref; go('lessons'); break;
+    case 'vexam': startVnu(t.ref); break;
+    case 'vwr': openWrite = t.ref; go('vnu'); break;
+    case 'vsp': openSpeak = t.ref; go('vnu'); break;
     default: openUnit(UNIT[t.ref]);
   }
 }
@@ -633,8 +738,8 @@ function pace() {
 /* Xem trước 6 ngày tới, giả sử làm đủ kế hoạch mỗi ngày. */
 function weekAhead() {
   const c = ctxNow(S.settings.mins), t0 = dayNo(), out = [];
-  c.sim = true; c.tested = true; if (c.last < 0) c.last = t0;
-  for (const t of S.plan.tasks) { if (t.k === 'unit') c.used.set(t.ref, 1); if (t.k === 'mini' || t.k === 'exam') c.last = t0; if (t.k === 'exam') { c.lastFull = t0; UNITS.filter(u => u.type === 'exam' && u.n === t.ref).forEach(u => c.used.set(u.id, 1)); } if (t.k === 'part' && !t.fin) { const u = UNITS.find(u => u.type === 'part' && u.part === t.ref && u.s >= c.stage && !unitDone(u)); if (u) c.used.set('u' + u.id, 1); } }
+  c.sim = true; c.tested = true; c.vx = {}; for (const t of S.plan.tasks) if (t.k === 'vexam' && !t.fin) { c.vx[t.ref] = 1; c.vlast = t0; } if (c.last < 0) c.last = t0;
+  for (const t of S.plan.tasks) { if (t.k === 'unit' || t.k === 'vles' || t.k === 'vwr') c.used.set(t.ref, 1); if (t.k === 'vsp') c.used.set('sp' + t.ref, 1); if (t.k === 'mini' || t.k === 'exam') c.last = t0; if (t.k === 'exam') { c.lastFull = t0; UNITS.filter(u => u.type === 'exam' && u.n === t.ref).forEach(u => c.used.set(u.id, 1)); } if (t.k === 'part' && !t.fin) { const u = UNITS.find(u => u.type === 'part' && u.part === t.ref && u.s >= c.stage && !unitDone(u)); if (u) c.used.set('u' + u.id, 1); } }
   const learned = [S.plan.tasks.filter(t => t.k === 'new').reduce((s, t) => s + t.n, 0)];
   for (let i = 1; i <= 6; i++) {
     const day = t0 + i;
@@ -651,9 +756,12 @@ const MINS = [15, 30, 45, 60, 90];
 const examInput = () => '<input type="date" id="exam" aria-label="Ngày thi" min="' + todayStr() + '" value="' + esc(S.settings.exam) + '">';
 
 /* ---------- UI state ---------- */
-const VIEWS = ['home', 'path', 'vocab', 'practice', 'dictation', 'lessons', 'progress', 'settings'];
+const VIEWS = ['home', 'path', 'vocab', 'practice', 'vnu', 'dictation', 'lessons', 'progress', 'settings'];
+let openTopic = null; // chủ đề từ vựng cần mở ngay sau khi chuyển trang
+let openWrite = null; // đề viết VNU cần mở ngay sau khi chuyển trang
+let openSpeak = null; // bài nói VNU cần mở ngay sau khi chuyển trang
 let openLesson = null; // bài cần mở ngay sau khi chuyển sang trang Ngữ pháp
-let ui = { view: 'home', topic: null, lesson: null, step: null, stage: null, q: '' };
+let ui = { view: 'home', topic: null, lesson: null, step: null, stage: null, write: null, speak: null, pet: 0, petK: 'R1', q: '' };
 let vq = null, dc = null; // trắc nghiệm từ, nghe chép
 let sess = null;   // question session
 let fc = null;     // flashcard session
@@ -675,13 +783,13 @@ function startSess(mode, items, title, extra) {
   render(); toTop(); autoPlay();
 }
 /* Số phút cho từng bài thi. Đề 200 câu theo đúng đề thật: 120 phút. */
-const LIMIT = { placement: 15, mini: 25, full: 120 };
+const LIMIT = { placement: 15, mini: 25, full: 120, vnu: 40 }, limitMin = () => sess.mins || LIMIT[sess.mode];
 /* Đề 200 câu chia hai phần như thi thật: nghe 45 phút, đọc 75 phút. Sang phần đọc rồi thì không quay lại phần nghe. */
 const HEAR = 45, READ = 75;
 const listening = id => PARTS[ITEMS[id].part].sk === 'L';
 const hearMin = () => sess.hear || HEAR; // đề mới dùng audio dài khoảng 48 phút nên có 55 phút
 const inHear = () => sess.mode === 'full' && !sess.t1;
-const timeLeft = () => sess.mode !== 'full' ? LIMIT[sess.mode] * 6e4 - (Date.now() - sess.t0) : sess.t1 ? READ * 6e4 - (Date.now() - sess.t1) : hearMin() * 6e4 - (Date.now() - sess.t0);
+const timeLeft = () => sess.mode !== 'full' ? limitMin() * 6e4 - (Date.now() - sess.t0) : sess.t1 ? READ * 6e4 - (Date.now() - sess.t1) : hearMin() * 6e4 - (Date.now() - sess.t0);
 function toReading(i = sess.items.findIndex(id => !listening(id))) { sess.hms = Math.min(Date.now() - sess.t0, hearMin() * 6e4); sess.t1 = Date.now(); moveTo(i); }
 async function goItem(i) {
   const id = sess.items[i]; if (!id) return;
@@ -696,8 +804,13 @@ async function goItem(i) {
   moveTo(i);
 }
 const needIntro = () => { if (!isTest() || sess.done) return false; if (!sess.seen) sess.seen = {}; return !sess.seen[ITEMS[sess.items[sess.idx]].part]; };
-const isTest = () => sess && (sess.mode === 'placement' || sess.mode === 'mini' || sess.mode === 'full');
+const isTest = () => sess && (sess.mode === 'placement' || sess.mode === 'mini' || sess.mode === 'full' || sess.mode === 'vnu');
+function startVnu(id) { const t = VT[id]; startSess('vnu', t.items, (t.sk === 'L' ? 'Nghe' : 'Đọc') + ' bậc ' + t.lv + ', ' + t.name, { t0: Date.now(), exam: t.id, mins: t.mins }); }
 function startPart(p) {
+  if (p > 10) { // còn bài đúng bậc đang ôn chưa làm thì làm trước, sau đó mới tới bài của bậc kia
+    const n = p === 11 ? 7 : p === 13 ? 2 : 1, own = POOL[p].filter(id => ofLv(ITEMS[id])), fresh = own.some(id => qidsOf(ITEMS[id]).some(q => !S.ans[q]));
+    startSess('practice', pickItems(p, n, fresh ? own : POOL[p]), PARTS[p].name + ': ' + PARTS[p].full, { part: p }); return;
+  }
   const n = ITEMS[POOL[p][0]].kind === 'single' ? 10 : (p === 6 ? 2 : 3);
   startSess('practice', pickItems(p, n), PARTS[p].name + ': ' + PARTS[p].full, { part: p });
 }
@@ -794,7 +907,11 @@ function finishSess() {
   let lc = 0, lt = 0, rc = 0, rt = 0;
   for (const q of all) { const ok = sess.ans[q] === Q[q].a; if (PARTS[Q[q].part].sk === 'L') { lt++; if (ok) lc++; } else { rt++; if (ok) rc++; } }
   const res = { c: lc + rc, t: lt + rt, lc, lt, rc, rt, wrong: all.filter(q => sess.ans[q] !== Q[q].a) };
-  if (isTest()) {
+  if (sess.mode === 'vnu') {
+    res.pt = Math.round(20 * res.c / res.t) / 2; res.ms = Math.min(Date.now() - sess.t0, limitMin() * 6e4);
+    S.vt.push({ t: Date.now(), e: sess.exam, c: res.c, n: res.t, pt: res.pt });
+  }
+  else if (isTest()) {
     res.L = scale(lc, lt); res.R = scale(rc, rt); res.total = res.L + res.R;
     if (sess.t0) res.ms = sess.mode === 'full' && sess.t1 ? sess.hms + Math.min(Date.now() - sess.t1, READ * 6e4) : Math.min(Date.now() - sess.t0, LIMIT[sess.mode] * 6e4);
     const first = !S.tests.length;
@@ -870,7 +987,7 @@ function vHome() {
   const path = '<section><div class="h2row"><h2>Lộ trình</h2><span class="mut">' + UNITS.filter(unitDone).length + '/' + UNITS.length + ' bài</span></div>' + sheet() + '</section>';
   if (!P) return page('<div class="home"><section class="hero"><h1>Mỗi ngày bạn học được bao lâu?</h1><p>Bấm số phút, trợ lý sẽ xếp việc vừa với thời gian đó. Mỗi ngày bạn chỉ cần mở app và làm theo. Ngày thi có thể thêm sau trong Cài đặt.</p>' +
     '<div class="setup">' + segs('mins', 0, MINS.map(n => [n, n + ' phút'])) + '<label>Ngày thi, nếu đã có' + examInput() + '</label></div></section>' + score + '</div>' + path);
-  const rest = planLeft(), fin = P.tasks.length - rest.length, t = rest[0], left = examLeft(), all = !rest.length;
+  const rest = planLeft(), fin = P.tasks.length - rest.length, t = rest[0], vl = vnuLeft(), left = vl === 0 ? 0 : examLeft(), all = !rest.length;
   const h1 = left === 0 ? 'Hôm nay bạn thi' : t ? esc(taskName(t)) : 'Bạn đã xong việc hôm nay';
   const sub = left === 0 ? 'Ăn sáng, đến sớm và làm bài bình tĩnh. Hôm nay không có việc nào trong app.' : t ? taskWhy(t) + '.' : 'Nghỉ ngơi được rồi. Kế hoạch ngày mai sẽ tính cả kết quả hôm nay.';
   const nu = nextUnit(), wk = weekAhead();
@@ -881,8 +998,8 @@ function vHome() {
     '<div class="cols"><section><div class="h2row"><h2>Kế hoạch hôm nay</h2><span class="mut">' + fin + '/' + P.tasks.length + ' việc</span></div>' + (P.note ? '<p class="mut">' + esc(P.note) + '</p>' : '') +
     '<ul class="tasks">' + P.tasks.map(row).join('') + '</ul>' +
     (left === 0 ? '' : '<div class="today"><span>Hôm nay tôi có</span>' + segs('plan-min', P.B, MINS.map(n => [n, n + ' phút'])) + '</div>') + '</section>' + path + '</div>' +
-    '<h2>6 ngày tới</h2><p class="mut">' + (left > 0 ? 'Còn ' + left + ' ngày đến ngày thi. ' : left < 0 ? 'Ngày thi đã qua, bạn đổi ngày mới trong Cài đặt. ' : '') + pace() + ' Dự kiến dưới đây thay đổi theo kết quả từng ngày.</p>' +
-    '<ol class="week">' + wk.map(({ day, ts }) => '<li><b>' + WD[wday(day)] + ', ' + dm(day) + '</b><span class="mut">' + (examLeft(day) === 0 ? 'Ngày thi' : mins(ts) + ' phút') + '</span>' + ts.map(t => '<span>' + esc(taskName(t)) + '</span>').join('') + '</li>').join('') + '</ol>');
+    '<h2>6 ngày tới</h2><p class="mut">' + (vl > 0 ? 'Còn ' + vl + ' ngày đến ngày thi VNU. ' : '') + (left > 0 ? 'Còn ' + left + ' ngày đến ngày thi TOEIC. ' : left < 0 ? 'Ngày thi đã qua, bạn đổi ngày mới trong Cài đặt. ' : '') + pace() + ' Dự kiến dưới đây thay đổi theo kết quả từng ngày.</p>' +
+    '<ol class="week">' + wk.map(({ day, ts }) => '<li><b>' + WD[wday(day)] + ', ' + dm(day) + '</b><span class="mut">' + (examLeft(day) === 0 || vnuLeft(day) === 0 ? 'Ngày thi' : mins(ts) + ' phút') + '</span>' + ts.map(t => '<span>' + esc(taskName(t)) + '</span>').join('') + '</li>').join('') + '</ol>');
 }
 
 const KIND = { vocab: 'Từ vựng', vquiz: 'Trắc nghiệm từ', cloze: 'Từ vựng', track: 'Ngữ pháp', grammar: 'Ngữ pháp', tactic: 'Chiến thuật', part: 'Luyện đề', sample: 'Luyện đề', dict: 'Nghe điền từ', test: 'Kiểm tra', exam: 'Đề thi', wrong: 'Ôn tập', master: 'Ôn tập' };
@@ -916,6 +1033,7 @@ function vVocab() {
   return page(head('Từ vựng', ALL_WORDS.length.toLocaleString('vi-VN') + ' từ TOEIC. Từ nhớ tốt hiện lại thưa dần, từ quên quay lại ngày mai.', btn('fc-due', 'Ôn ' + due + ' từ đến hạn', 'line', '', !due) + btn('fc-new', 'Học ' + (fresh || S.settings.newPerDay) + ' từ mới')) +
     '<label class="search">' + ICON.search + '<input id="q" type="search" placeholder="Tìm từ tiếng Anh hoặc nghĩa tiếng Việt" value="' + esc(ui.q) + '" autocomplete="off"></label><div id="found">' + found() + '</div>' +
     '<div id="topics"' + (ui.q ? ' hidden' : '') + '>' + D.groups.map(([nm, l]) => { const w = l.flatMap(i => TOPIC_WORDS[i]); return '<div class="h2row"><h2>' + nm + '</h2><span class="mut">' + w.filter(x => S.srs[x]).length + '/' + w.length + ' từ</span></div><div class="topics">' + l.map(row).join('') + '</div>'; }).join('') +
+    '<h2>Ôn thi VNU</h2><div class="topics">' + VTI.map(row).join('') + '</div>' +
     '<h2>Theo tần suất trong đề TOEIC</h2><div class="topics">' + idx.filter(i => TOPICS[i].tsl).map(row).join('') + '</div></div>');
 }
 const wordRow = w => { const x = WORDS[w]; return '<li><button class="spk" data-act="say" data-arg="' + esc(w) + '" aria-label="Nghe ' + esc(w) + '">' + ICON.spk + '</button><div class="w"><b>' + esc(w) + '</b> <i>' + esc(x.pos) + '</i>' + ipa(w) + '</div><div class="m">' + esc(x.vi) + '<span>' + esc(x.ex) + '</span></div>' + lvl(w) + '</li>'; };
@@ -1033,6 +1151,106 @@ function vPractice() {
     '<h2>Luyện Part 1 và 2, 31 câu mỗi bộ</h2><div class="exams six">' + D.samples.map((l, i) => { const k = l.filter(q => S.ans[q]), r = k.filter(q => S.ans[q].last).length; return ex('sample', i + 1, 'Bộ ' + (i + 1), k.length ? k.length + '/31 câu, đúng ' + r : '31 câu, 15 phút'); }).join('') + '</div>');
 }
 
+/* ---------- VNU ---------- */
+const words = t => (t.match(/[A-Za-z0-9]+(?:['’.,-][A-Za-z0-9]+)*/g) || []).length;
+const LINK = ['first', 'second', 'finally', 'overall', 'in contrast', 'in addition', 'moreover', 'also', 'however', 'although', 'because', 'since', 'so', 'as a result', 'for example', 'therefore', 'in conclusion', 'not only', 'in order to'];
+/* Soát tự động vài lỗi chắc chắn, không chấm điểm. */
+function wrCheck(w, t) {
+  const n = words(t), out = [[n >= w.min, n + '/' + w.min + ' từ']], lk = LINK.filter(x => new RegExp('\\b' + x + '\\b', 'i').test(t));
+  out.push([lk.length >= 3, lk.length ? 'Từ nối đã dùng: ' + lk.join(', ') + (lk.length < 3 ? '. Nên có ít nhất 3' : '') : 'Chưa có từ nối như first, in addition, because']);
+  if (/(^|[.!?]\s+)[a-z]/.test(t)) out.push([false, 'Có câu chưa viết hoa chữ đầu']);
+  if (/\bi\b(?!\.e)/.test(t)) out.push([false, 'Đại từ I phải viết hoa']);
+  if (/\bbecause,/i.test(t)) out.push([false, 'Không đặt dấu phẩy ngay sau because']);
+  if (/\balthough\b[^.]*,\s*but\b/i.test(t)) out.push([false, 'Đã có although thì bỏ but']);
+  if (t.trim() && !/[.!?,]["']?\s*$/.test(t)) out.push([false, 'Câu cuối chưa có dấu chấm']);
+  return '<ul class="wchk">' + out.map(([ok, x]) => '<li class="' + (ok ? 'yes' : 'nope') + '">' + (ok ? 'Đạt: ' : 'Cần xem: ') + esc(x) + '</li>').join('') + '</ul>';
+}
+let wt = null; // { id, end } đồng hồ của bài viết
+const wLeft = () => wt ? clock(wt.end - Date.now()) : '';
+function vWrite(id) {
+  const w = WRITE[id], d = S.wr[id] || { t: '', d: 0 }, on = wt && wt.id === id;
+  return page('<button class="back" data-act="wr-back">' + ICON.back + 'Ôn thi VNU</button>' + head(esc(w.name), 'Ít nhất ' + w.min + ' từ, khoảng ' + w.mins + ' phút. Bài tự lưu trong lúc bạn viết.') +
+    '<div class="cols even"><section><p lang="en">' + esc(w.task) + '</p>' + (w.box ? '<div class="passage wbox" lang="en">' + nl(w.box) + '</div>' : '') + (w.table ? '<div class="wbox">' + gfxHtml(w.table) + '</div>' : '') +
+    '<h2>Tự soát trước khi nộp</h2><ul class="wself">' + w.check.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + btn('vles', 'Xem khung bài và cụm từ', 'line sm', w.lv === 4 ? 'n8' : 'n5') + '</section>' +
+    '<section><textarea id="wr" rows="15" lang="en" spellcheck="true" aria-label="Bài viết" placeholder="Viết bài của bạn ở đây">' + esc(d.t) + '</textarea><div class="acts wbar"><span id="wr-n" class="mut">' + words(d.t) + '/' + w.min + ' từ</span><b id="wr-t">' + (on ? wLeft() : '') + '</b>' + (on ? '' : btn('wr-time', 'Bấm giờ ' + w.mins + ' phút', 'line sm', id)) + btn('wr-done', 'Soát bài', 'sm', id) + '</div>' +
+    '<div id="wr-out">' + (d.d ? wrCheck(w, d.t) : '') + '</div><details class="chk"><summary>Xem bài mẫu</summary><p lang="en">' + nl(w.model) + '</p></details></section></div>');
+}
+const dayInput = () => '<input type="date" id="vexam" aria-label="Ngày thi VNU" min="' + todayStr() + '" value="' + esc(S.settings.vnu) + '">';
+/* Bài nói: xem thẻ, bấm giờ, nói thành tiếng rồi so với bài mẫu. */
+function vSpeak(id) {
+  const x = SPEAK[id], on = wt && wt.id === id, q = t => '<li><div class="eg"><p lang="en">' + esc(t) + '</p><button class="spk" data-act="sp-ask" data-arg="' + esc(t) + '" aria-label="Nghe câu hỏi">' + ICON.spk + '</button></div></li>';
+  return page('<button class="back" data-act="sp-back">' + ICON.back + 'Ôn thi VNU</button>' + head(esc(x.name), x.cue ? 'Chuẩn bị 1 phút, rồi nói thành tiếng khoảng ' + x.s + ' phút.' : 'Nghe từng câu hỏi rồi trả lời thành tiếng, mỗi câu 2 đến 3 ý.') +
+    '<div class="cols even"><section>' + (x.cue ? '<div class="passage" lang="en"><b>' + esc(x.cue) + '</b>' + (x.pts ? '<ul class="wself">' + x.pts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') + '</div>' : '') +
+    (x.qs ? '<ul>' + x.qs.map(y => q(y[0])).join('') + '</ul>' : '') + (x.more ? '<h2>Câu hỏi thêm</h2><ul>' + x.more.map(q).join('') + '</ul>' : '') + '</section>' +
+    '<section><div class="acts wbar"><b id="wr-t">' + (on ? wLeft() : '') + '</b>' + (x.cue ? btn('sp-time', 'Chuẩn bị 1 phút', 'line sm', '1|' + id) : '') + btn('sp-time', 'Nói ' + x.s + ' phút', 'sm', x.s + '|' + id) + '</div>' +
+    '<details class="chk"><summary>Xem và nghe bài mẫu</summary><div class="audio"><button class="play" data-act="sp-play" data-arg="' + id + '" aria-label="Nghe bài mẫu">' + ICON.play + '</button><div><b>Bài mẫu</b><span>Nghe rồi nói theo</span></div>' + player() + '</div>' +
+    (x.a ? '<p lang="en">' + nl(x.a) + '</p>' : x.qs.map(([a, b]) => '<p lang="en"><b>' + esc(a) + '</b><br>' + esc(b) + '</p>').join('')) + '</details><div class="acts">' + btn('sp-done', 'Đã nói xong', 'acc', id) + btn('vles', 'Xem khung bài nói', 'line', x.lv === 4 ? 'n9' : 'n6') + '</div></section></div>');
+}
+/* PET for Schools 1: app chỉ có số trang và đáp án. Sách và audio mở từ máy người học, không lưu và không gửi đi đâu. */
+const petF = { pdf: '', a: {} };
+const petPart = () => VNU.pet[ui.pet - 1].find(p => p.k === ui.petK), petS = (n = ui.pet) => S.pet[n] || { a: {}, s: {} };
+const petOk = (key, v) => key.toLowerCase().split('/').map(x => x.replace(/_/g, ' ')).includes(String(v || '').trim().toLowerCase().replace(/\s+/g, ' '));
+const petSum = (n, h) => { const ps = VNU.pet[n - 1].filter(p => p.k[0] === h), s = petS(n).s, d = ps.filter(p => s[p.k] != null); return d.length ? d.reduce((x, p) => x + s[p.k], 0) + '/' + d.reduce((x, p) => x + p.key.length, 0) : ''; };
+function petSet(q, v) { const d = S.pet[ui.pet] = petS(); d.a[q] = v; clearTimeout(wrTm); wrTm = setTimeout(wrKeep, 800); }
+function petOpen() {
+  const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.webkitdirectory = true;
+  f.onchange = () => {
+    let n = 0;
+    for (const x of f.files) {
+      const m = x.name.match(/^Test\.(\d)_part\.(\d)\.mp3$/i);
+      if (m) { const k = m[1] + 'L' + m[2]; if (petF.a[k]) URL.revokeObjectURL(petF.a[k]); petF.a[k] = URL.createObjectURL(x); n++; }
+      else if (/^PET.*\.pdf$/i.test(x.name)) { if (petF.pdf) URL.revokeObjectURL(petF.pdf); petF.pdf = URL.createObjectURL(x.type ? x : new Blob([x], { type: 'application/pdf' })); n++; }
+    }
+    if (n) render(); else ask('Không thấy PET 1-book.pdf hoặc các tệp Test.1_part.1.mp3 trong thư mục này.', 'Đã hiểu');
+  };
+  f.click();
+}
+function petRows() {
+  const p = petPart(), d = petS(), done = d.s[p.k] != null;
+  return p.key.map((k, i) => {
+    const n = p.n0 + i, q = p.k[0] + n, v = d.a[q] || '', ok = petOk(k, v), mark = done ? (ok ? ' yes' : ' nope') : '';
+    return '<li><b>' + n + '</b>' + (p.opts ? '<span class="seg">' + [...p.opts].map(o => '<button data-act="pet-sel" data-q="' + q + '" data-arg="' + o + '" class="' + (v === o ? 'on' : '') + '" aria-pressed="' + (v === o) + '"' + (done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</span>' : '<input type="text" data-pet="' + q + '" value="' + esc(v) + '" autocomplete="off" spellcheck="false" aria-label="Câu ' + n + '"' + (done ? ' disabled' : '') + '>') +
+      (done ? '<span class="pmark' + mark + '">' + (ok ? 'Đúng' : 'Đáp án: ' + esc(k.replace(/_/g, ' ').replace(/\//g, ' hoặc '))) + '</span>' : '') + '</li>';
+  }).join('');
+}
+const petFoot = () => { const p = petPart(), s = petS().s[p.k]; return s == null ? btn('pet-check', 'Chấm phần này') : '<b>Đúng ' + s + '/' + p.key.length + ' câu</b>' + btn('pet-redo', 'Làm lại', 'line sm'); };
+function petDraw() { document.getElementById('pet-a').innerHTML = petRows(); document.getElementById('pet-f').innerHTML = petFoot(); }
+function petCheck() {
+  const p = petPart(), d = S.pet[ui.pet] = petS(), c = p.key.filter((k, i) => petOk(k, d.a[p.k[0] + (p.n0 + i)])).length;
+  d.s[p.k] = c; const l = dayLog(); l.q += p.key.length; l.k += c; save(); petDraw();
+}
+function petRedo() { const p = petPart(), d = petS(); delete d.s[p.k]; p.key.forEach((k, i) => delete d.a[p.k[0] + (p.n0 + i)]); save(); petDraw(); }
+function vPet() {
+  const p = petPart(), ps = VNU.pet[ui.pet - 1], src = p.k[0] === 'L' ? petF.a[ui.pet + p.k] : '', tab = h => segs('pet-k', p.k, ps.filter(x => x.k[0] === h).map(x => [x.k, 'Part ' + x.k[1]]));
+  return page('<button class="back" data-act="pet-back">' + ICON.back + 'Ôn thi VNU</button>' + head('PET for Schools 1, Đề ' + ui.pet, 'Xem đề trong sách, chọn đáp án ở phiếu bên cạnh. Phần nói và viết xem trong sách.', petF.pdf ? btn('pet-open', 'Đổi thư mục', 'line sm') : '') +
+    '<div class="ptabs"><div><span>Đọc</span>' + tab('R') + '</div><div><span>Nghe</span>' + tab('L') + '</div></div>' +
+    '<div class="petw"><section>' + (petF.pdf ? '<iframe title="Sách PET, trang ' + p.page + '" src="' + petF.pdf + '#page=' + p.page + '&navpanes=0&view=FitH"></iframe>' : '<div class="passage"><p><b>Mở sách từ máy của bạn</b></p><p>Chọn thư mục PET 1, nơi có PET 1-book.pdf và thư mục PET 1 CD. App chỉ đọc tệp trên máy này. Mỗi lần mở lại app thì chọn lại một lần.</p>' + btn('pet-open', 'Chọn thư mục PET 1') + '</div>') + '</section>' +
+    '<section><h2>' + (p.k[0] === 'R' ? 'Đọc' : 'Nghe') + ', Part ' + p.k[1] + '. ' + p.name + '</h2><p class="mut">Trang ' + p.page + ' của tệp PDF.' + '</p>' + (src ? '<audio controls src="' + src + '"></audio>' : p.k[0] === 'L' && petF.pdf ? '<p class="nope">Không thấy tệp Test.' + ui.pet + '_part.' + p.k[1] + '.mp3 trong thư mục đã chọn.</p>' : '') +
+    '<ol id="pet-a" class="pet">' + petRows() + '</ol><div id="pet-f" class="acts wbar">' + petFoot() + '</div></section></div>');
+}
+function vVnu() {
+  if (ui.write) return vWrite(ui.write);
+  if (ui.speak) return vSpeak(ui.speak);
+  if (ui.pet) return vPet();
+  const s = S.settings, n = lv(), vl = vnuLeft(), ex = (act, arg, t, sub, c = '') => '<button class="exam ' + c + '" data-act="' + act + '" data-arg="' + arg + '"><b>' + t + '</b><span>' + sub + '</span></button>';
+  const les = (x, i) => { const ok = S.tactics[x.id]; return '<li><button data-act="vles" data-arg="' + x.id + '" class="' + (ok ? 'done' : '') + '"><span class="num">' + (ok ? ICON.check : i + 1) + '</span><span class="t"><b>' + esc(x.name.replace(/^VNU /, '')) + '</b></span></button></li>'; };
+  const rows = vparts().map((p, i) => { const qs = POOL[p].filter(id => ofLv(ITEMS[id])).flatMap(id => qidsOf(ITEMS[id])), a = qs.filter(q => S.ans[q]).length, acc = partStat(p).acc; return '<button class="prow" data-act="part" data-arg="' + p + '"><span class="num">' + (i + 1) + '</span><span class="t"><b>' + PARTS[p].full + '</b><span>' + PARTS[p].desc + '</span></span><span class="pc">' + a + '/' + qs.length + ' câu' + bar(a, qs.length) + '</span><span class="ac">' + (acc == null ? '' : 'đúng ' + acc + '%') + '</span></button>'; }).join('');
+  const cnt = t => t.items.reduce((x, id) => x + qidsOf(ITEMS[id]).length, 0), tests = sk => '<div class="exams">' + VNU.tests.filter(t => ofLv(t) && t.sk === sk).map(t => ex('vexam', t.id, t.name, vBest(t.id) < 0 ? cnt(t) + ' câu, ' + t.mins + ' phút' : 'Cao nhất ' + vBest(t.id).toLocaleString('vi-VN') + '/10', 'pri')).join('') + '</div>';
+  const wr = VNU.write.filter(ofLv).map(w => { const d = S.wr[w.id] || {}; return ex('write', w.id, w.name.replace(/^Bậc 4: /, ''), (d.d ? 'Đã soát, ' : d.t ? 'Đang viết, ' : '') + (d.t ? words(d.t) + '/' + w.min + ' từ' : w.min + ' từ, ' + w.mins + ' phút')); }).join('');
+  const sp = VNU.speak.filter(ofLv).map(x => ex('speak', x.id, x.name, S.sp[x.id] ? 'Đã luyện' : 'Nói khoảng ' + x.s + ' phút')).join('');
+  const vt = vtis().map(i => { const ws = TOPIC_WORDS[i], a = ws.filter(w => S.srs[w]).length; return '<button class="topic" data-act="vtopic" data-arg="' + i + '"><b>' + esc(TOPICS[i].name.replace('VNU: ', '')) + '</b><span>' + a + '/' + ws.length + ' từ</span>' + bar(a, ws.length) + '</button>'; }).join('');
+  return page(head('VNU-TEST bậc ' + n, 'Bài thi tiếng Anh bậc ' + n + ' (' + (n === 4 ? 'B2' : 'B1') + ') của ĐHQGHN. Đạt khi trung bình bốn kỹ năng từ 6,0 và không kỹ năng nào dưới 2,0.', segs('vnu-lv', n, [[3, 'Bậc 3'], [4, 'Bậc 4']])) +
+    '<div class="sets"><div class="set"><div><b>Đưa vào kế hoạch mỗi ngày</b><span>' + (s.vnuOn ? (vl != null ? 'Còn ' + vl + ' ngày là thi. ' : '') + 'Khoảng hai phần ba thời gian học dành cho VNU bậc ' + n + ', còn lại vẫn học TOEIC.' : 'Bật lên thì trang Hôm nay sẽ xếp thêm bài đọc, nghe, viết, nói và từ vựng VNU bậc ' + n + '.') + '</span></div><div class="acts">' + (s.vnuOn ? '<label class="vday">Ngày thi ' + dayInput() + '</label>' : '') + segs('vnu-on', s.vnuOn ? 1 : 0, [[0, 'Tắt'], [1, 'Bật']]) + (s.vnuOn && !s.mins ? btn('go', 'Chọn số phút học', 'sm', 'home') : '') + '</div></div></div>' +
+    '<div class="cols even"><section><h2>Thi thử đọc</h2>' + tests('R') + '</section><section><h2>Thi thử nghe</h2>' + tests('L') + '</section></div>' +
+    '<div class="cols even"><section><h2>Luyện từng phần đọc</h2>' + rows + '</section><section><h2>Cách làm bài</h2><ol class="units">' + vles().map(les).join('') + '</ol></section></div>' +
+    '<h2>Viết</h2><div class="exams">' + wr + '</div>' +
+    '<h2>Nói</h2><div class="exams">' + sp + '</div>' +
+    (n === 3 ? '<h2>Luyện thêm với PET (B1)</h2><p class="mut">Bốn đề đọc và nghe của Cambridge, cùng mức với bậc 3. Bạn cần có sẵn sách và audio trên máy.</p><div class="exams">' + VNU.pet.map((_, i) => { const a = petSum(i + 1, 'R'), b = petSum(i + 1, 'L'); return ex('pet', i + 1, 'PET Đề ' + (i + 1), a || b ? [a && 'Đọc ' + a, b && 'Nghe ' + b].filter(Boolean).join(', ') : 'Đọc 35 câu, nghe 25 câu'); }).join('') + '</div>' : '') +
+    '<h2>Nghe thêm trong phần TOEIC</h2><div class="exams">' + ex('part', 4, 'Bài nói ngắn', 'TOEIC Part 4') + ex('part', 3, 'Hội thoại', 'TOEIC Part 3') + ex('go', 'dictation', 'Nghe điền từ', 'Bắt số, giờ và tên riêng') + '</div>' +
+    '<h2>Từ vựng</h2><div class="topics">' + vt + '</div>' +
+    '<h2>Ngữ pháp cần ôn</h2><ol class="units">' + VNU.grammar.map(id => { const ok = S.grammar[id]; return '<li><button data-act="vles" data-arg="' + id + '" class="' + (ok ? 'done' : '') + '"><span class="num">' + (ok ? ICON.check : '') + '</span><span class="t"><b>' + esc(GRAM[id].name) + '</b></span></button></li>'; }).join('') + '</ol>');
+}
+
 const GLIST = D.tracks.flatMap(t => t.ids.map(id => GRAM[id]));
 /* Đọc giáo trình viết bằng ký hiệu đầu dòng (xem đầu tệp course1.js) thành ba phần: bài giảng, trường hợp đặc biệt, câu tự kiểm tra. */
 const rich = t => esc(t).replace(/\*([^*]+)\*/g, '<b>$1</b>');
@@ -1073,7 +1291,7 @@ function setStep(id, n) {
   stopAudio(); render(); toTop();
 }
 function vLesson(id) {
-  const g = GRAM[id], x = g || TACT[id], list = g ? GLIST : D.tactics, nx = list[list.findIndex(y => y.id === id) + 1];
+  const g = GRAM[id], x = g || TACT[id], list = g ? GLIST : x.vnu ? vles() : TLES, nx = list[list.findIndex(y => y.id === id) + 1];
   const c = course(id), at = lessonAt(id), ok = lessonDone(id), far = ok ? 3 : S.read[id] || 1;
   const steps = '<ol class="lsteps">' + STEPS.map((t, i) => '<li><button data-act="step" data-arg="' + (i + 1) + '"' + (at === i + 1 ? ' aria-current="step"' : '') + (!ok && i + 1 > far + 1 ? ' disabled' : '') + ' class="' + (ok || i + 1 < far ? 'done' : '') + '"><span class="num">' + (ok || i + 1 < far ? ICON.check : i + 1) + '</span>' + t + '</button></li>').join('') + '</ol>';
   let body;
@@ -1084,10 +1302,10 @@ function vLesson(id) {
     body = '<h2>Tóm tắt cần nhớ</h2><ul>' + x.points.map(p => '<li>' + p + '</li>').join('') + '</ul>' +
       '<h2>Tự kiểm tra</h2><p class="mut">Tự trả lời trước, rồi bấm vào câu để xem lời giải.</p>' + c.ask.map(([q, a]) => '<details class="chk"><summary>' + rich(q) + '</summary><p>' + rich(a) + '</p></details>').join('') +
       (fix.length ? '<h2>Sửa lỗi sai</h2><p class="mut">Mỗi câu có chỗ sai. Tự sửa trước, rồi bấm để xem câu đúng.</p>' + fix.map(([a, b, y]) => '<details class="chk"><summary lang="en">' + rich(a) + '</summary><p><b class="yes" lang="en">' + rich(b) + '</b><br>' + rich(y) + '</p></details>').join('') : '') +
-      '<h2>Luyện tập</h2><p>' + (g ? n + ' câu dạng Part 5, có giải thích từng câu. ' + (all > n ? 'Kho có ' + all + ' câu, mỗi lượt lấy ' + n + ' câu và ưu tiên câu chưa làm. ' : '') + 'Làm xong là hoàn thành bài này.' : x.part ? 'Áp dụng ngay cách làm vừa học vào câu Part ' + x.part + '.' : 'Bài này không có câu luyện. Trả lời được các câu trên là đủ.') + '</p>' +
-      '<div class="acts">' + (g ? btn('gram-quiz', 'Làm ' + n + ' câu ôn tập', '', id) : x.part ? btn('tact-go', 'Luyện Part ' + x.part, '', id) : btn('tact-done', 'Hoàn thành bài', '', id)) + (nx ? btn('lesson', 'Bài sau: ' + esc(nx.name), 'line', nx.id) : '') + '</div>';
+      '<h2>Luyện tập</h2><p>' + (g ? n + ' câu dạng Part 5, có giải thích từng câu. ' + (all > n ? 'Kho có ' + all + ' câu, mỗi lượt lấy ' + n + ' câu và ưu tiên câu chưa làm. ' : '') + 'Làm xong là hoàn thành bài này.' : x.part ? 'Áp dụng ngay cách làm vừa học vào câu ' + PARTS[x.part].name + '.' : 'Bài này không có câu luyện. Trả lời được các câu trên là đủ.') + '</p>' +
+      '<div class="acts">' + (g ? btn('gram-quiz', 'Làm ' + n + ' câu ôn tập', '', id) : x.part ? btn('tact-go', 'Luyện ' + PARTS[x.part].name, '', id) : btn('tact-done', 'Hoàn thành bài', '', id)) + (nx ? btn('lesson', 'Bài sau: ' + esc(nx.name), 'line', nx.id) : '') + '</div>';
   }
-  return page('<button class="back" data-act="back-lesson">' + ICON.back + 'Tất cả bài học</button><article class="lesson"><h1>' + esc(x.name) + '</h1>' + steps + body + '</article>');
+  return page('<button class="back" data-act="back-lesson">' + ICON.back + (x.vnu ? 'Ôn thi VNU' : 'Tất cả bài học') + '</button><article class="lesson"><h1>' + esc(x.name) + '</h1>' + steps + body + '</article>');
 }
 /* Tìm lỗi trong đoạn văn: bấm vào từ nghi là sai, chấm xong biết nhóm kiến thức nào đã vững, nhóm nào cần ôn. */
 const HUNT = Object.fromEntries(D.hunt.map(h => [h.id, h]));
@@ -1125,7 +1343,7 @@ function vLessons() {
   if (ui.lesson) return vLesson(ui.lesson);
   const hb = h => '<button class="exam hbox" data-act="lesson" data-arg="' + h.id + '"><b>' + esc(h.name) + '</b><span>' + esc(h.goal) + (S.vq[h.id] != null ? ' Tốt nhất ' + S.vq[h.id] + '%.' : '') + '</span></button>';
   const item = (x, i, ok) => '<li><button data-act="lesson" data-arg="' + x.id + '" class="' + (ok ? 'done' : '') + '"><span class="num">' + (ok ? ICON.check : i + 1) + '</span><span class="t"><b>' + esc(x.name) + '</b>' + (!ok && S.read[x.id] ? '<span>Đang học: ' + STEPS[S.read[x.id] - 1].toLowerCase() + '</span>' : '') + '</span></button></li>';
-  return page(head('Bài học', 'Mỗi bài đi theo ba bước: bài giảng, trường hợp đặc biệt, rồi ôn tập.') + hb(D.hunt[0]) + D.tracks.map(t => { const n = t.ids.filter(id => S.grammar[id]).length, p = +S.vq[t.id] || 0; return '<section class="track"><div class="h2row"><div><h2>' + t.name + '</h2><p class="mut">' + t.goal + '</p></div><div class="acts"><span class="mut">' + n + '/' + t.ids.length + ' bài' + (p ? ', kiểm tra ' + p + '%' : '') + '</span>' + btn('track', 'Kiểm tra 15 câu', 'line sm', t.id) + '</div></div><ol class="units">' + t.ids.map((id, i) => item(GRAM[id], i, S.grammar[id])).join('') + '</ol></section>'; }).join('') + hb(D.hunt[1]) + '<h2>Chiến thuật làm bài</h2><ol class="units">' + D.tactics.map((t, i) => item(t, i, S.tactics[t.id])).join('') + '</ol>');
+  return page(head('Bài học', 'Mỗi bài đi theo ba bước: bài giảng, trường hợp đặc biệt, rồi ôn tập.') + hb(D.hunt[0]) + D.tracks.map(t => { const n = t.ids.filter(id => S.grammar[id]).length, p = +S.vq[t.id] || 0; return '<section class="track"><div class="h2row"><div><h2>' + t.name + '</h2><p class="mut">' + t.goal + '</p></div><div class="acts"><span class="mut">' + n + '/' + t.ids.length + ' bài' + (p ? ', kiểm tra ' + p + '%' : '') + '</span>' + btn('track', 'Kiểm tra 15 câu', 'line sm', t.id) + '</div></div><ol class="units">' + t.ids.map((id, i) => item(GRAM[id], i, S.grammar[id])).join('') + '</ol></section>'; }).join('') + hb(D.hunt[1]) + '<h2>Chiến thuật làm bài</h2><ol class="units">' + TLES.map((t, i) => item(t, i, S.tactics[t.id])).join('') + '</ol><h2>Bài thi VNU bậc ' + lv() + '</h2><ol class="units">' + vles().map((t, i) => item(t, i, S.tactics[t.id])).join('') + '</ol>');
 }
 
 function vProgress() {
@@ -1135,7 +1353,7 @@ function vProgress() {
   const num = (n, l) => '<div><b>' + n + '</b><span>' + l + '</span></div>';
   return page(head('Tiến độ') + '<div class="nums">' + num(streak(), 'ngày liên tiếp') + num(mastered(), 'từ đã thuộc') + num(learning, 'từ đang học') + num(answeredCount(), 'câu đã làm') + num(wrongQids().length, 'câu sai cần ôn') + '</div>' +
     '<div class="cols even"><section><h2>Điểm qua các lần kiểm tra</h2>' + (tests.length ? '<div class="chart">' + tests.map(x => '<div title="Nghe ' + x.L + ', Đọc ' + x.R + '"><b>' + x.total + '</b><i class="' + (x.total >= 600 ? 'hit' : '') + '" style="height:' + (x.total / 9.9).toFixed(1) + '%"></i><span>' + testName(x) + '<br>' + new Date(x.t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) + '</span></div>').join('') + '<em>600</em></div><p class="note">Điểm ước tính theo bảng quy đổi tham khảo, không thay cho điểm thi thật.</p>' : '<p class="empty">Chưa có lần kiểm tra nào.</p>' + btn('placement', 'Kiểm tra trình độ')) + '</section>' +
-    '<section><h2>Tỉ lệ đúng theo Part</h2><div class="parts">' + [1, 2, 3, 4, 5, 6, 7].map(p => { const a = partStat(p).acc; return '<div><span>Part ' + p + ', ' + PARTS[p].full + '</span>' + bar(a || 0, 100) + '<b>' + (a == null ? '--' : a + '%') + '</b></div>'; }).join('') + '</div></section></div>' +
+    '<section><h2>Tỉ lệ đúng theo Part</h2><div class="parts">' + TP.concat(VP.concat(VL).filter(p => partStat(p).acc != null)).map(p => { const a = partStat(p).acc; return '<div><span>' + PARTS[p].name + ', ' + PARTS[p].full + '</span>' + bar(a || 0, 100) + '<b>' + (a == null ? '--' : a + '%') + '</b></div>'; }).join('') + '</div></section></div>' +
     '<h2>12 tuần gần nhất</h2><div class="heat">' + days.join('') + '</div>');
 }
 
@@ -1146,7 +1364,7 @@ function vSettings() {
   const s = S.settings;
   return page(head('Cài đặt') + '<div class="sets">' +
     row('Thời gian học mỗi ngày', 'Trợ lý xếp kế hoạch vừa với số phút này.', seg('mins', s.mins, MINS.map(n => [n, n + ' phút']))) +
-    row('Ngày thi', 'Càng gần ngày thi, kế hoạch càng ưu tiên thi thử và ôn câu sai.', '<div class="acts">' + examInput() + (s.exam ? btn('exam-clear', 'Bỏ ngày thi', 'line sm') : '') + '</div>') +
+    row('Ngày thi TOEIC', 'Càng gần ngày thi, kế hoạch càng ưu tiên thi thử và ôn câu sai.', '<div class="acts">' + examInput() + (s.exam ? btn('exam-clear', 'Bỏ ngày thi', 'line sm') : '') + '</div>') +
     row('Toàn màn hình', 'Bấm F11 để bật hoặc tắt, Esc để thoát. App nhớ lựa chọn này cho lần mở sau.', seg('fs', s.fs ? 1 : 0, [[0, 'Cửa sổ'], [1, 'Toàn màn hình']])) +
     row('Màu nền', 'Theo Windows hoặc cố định.', seg('theme', s.theme, [['auto', 'Theo Windows'], ['light', 'Sáng'], ['dark', 'Tối']])) +
     row('Tốc độ giọng đọc', 'Áp dụng cho mọi phần nghe.', seg('rate', s.rate, [[0.8, 'Chậm'], [1, 'Bình thường'], [1.15, 'Nhanh']])) +
@@ -1182,7 +1400,7 @@ function whyHtml(q, ch) {
 }
 function answerSheet() {
   let n = 0, out = '', last = 0;
-  sess.items.forEach((id, i) => { const it = ITEMS[id]; if (it.part !== last) { out += (last ? '</div>' : '') + '<h3>Part ' + it.part + '</h3><div class="cells">'; last = it.part; } for (const q of qidsOf(it)) { n++; out += '<button data-act="jump" data-arg="' + i + '"' + (sess.t1 && it.part < 5 ? ' disabled' : '') + ' class="' + (sess.ans[q] != null ? 'full' : '') + (i === sess.idx ? ' cur' : '') + '" aria-label="Câu ' + n + (sess.ans[q] != null ? ', đã chọn ' + L4[sess.ans[q]] : ', chưa làm') + '">' + (sess.ans[q] != null ? L4[sess.ans[q]] : n) + '</button>'; } });
+  sess.items.forEach((id, i) => { const it = ITEMS[id]; if (it.part !== last) { out += (last ? '</div>' : '') + '<h3>' + PARTS[it.part].name + '</h3><div class="cells">'; last = it.part; } for (const q of qidsOf(it)) { n++; out += '<button data-act="jump" data-arg="' + i + '"' + (sess.t1 && it.part < 5 ? ' disabled' : '') + ' class="' + (sess.ans[q] != null ? 'full' : '') + (i === sess.idx ? ' cur' : '') + '" aria-label="Câu ' + n + (sess.ans[q] != null ? ', đã chọn ' + L4[sess.ans[q]] : ', chưa làm') + '">' + (sess.ans[q] != null ? L4[sess.ans[q]] : n) + '</button>'; } });
   return '<aside class="asheet" data-keep="sheet"><h2>Phiếu trả lời</h2>' + out + '</div></aside>';
 }
 const gfxHtml = g => '<table class="gfx"><caption>' + esc(g.title) + '</caption><thead><tr>' + g.h.map(x => '<th scope="col">' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' + g.r.map(r => '<tr>' + r.map(x => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
@@ -1192,6 +1410,8 @@ function oldNote() {
   const [l, r] = sess.old, s = [l ? l + ' câu nghe' : '', r ? r + ' câu đọc' : ''].filter(Boolean).join(' và ');
   return s ? 'Đề này có ' + s + ' bạn từng làm, nên điểm có thể cao hơn thực lực. ' : 'Đề này toàn câu bạn chưa gặp. ';
 }
+const signHtml = it => '<div class="sign" lang="en">' + nl(it.sign) + '</div>';
+const lv4 = it => it.lv === 4 && lv() === 3 && !isTest() ? '<p class="mut lv4">Bài từ tài liệu ôn, mức bậc 4, khó hơn đề bậc 3.</p>' : '';
 function vSess() {
   if (sess.done) return vResult();
   const it = ITEMS[sess.items[sess.idx]], p = it.part, qs = qidsOf(it), checked = !!sess.checked[sess.idx], test = isTest();
@@ -1200,34 +1420,37 @@ function vSess() {
   const rest = test && sess.t0 ? '<b id="tmr" class="' + (timeLeft() < 3e5 ? 'over' : '') + '">' + clock(timeLeft()) + '</b>' : '';
   if (needIntro()) {
     const n = sess.items.filter(id => ITEMS[id].part === p).reduce((x, id) => x + qidsOf(ITEMS[id]).length, 0), first = !Object.keys(sess.seen).length;
-    return '<div class="focus">' + top3(sess.title, answered, tot, first ? '' : rest) + '<div class="center"><div class="finish intro"><p>' + (PARTS[p].sk === 'L' ? 'Phần nghe' : 'Phần đọc') + ', ' + n + ' câu</p><h1>Part ' + p + '. ' + PARTS[p].full + '</h1><p>' + HOW[p] + '</p>' + (first ? '<p class="mut">' + (sess.mode === 'full' ? 'Phần nghe ' + hearMin() + ' phút, phần đọc ' + READ + ' phút' + (sess.hear ? '. Audio của đề dài khoảng 48 phút nên phần nghe được thêm giờ. ' : ', như đề thật. ') + oldNote() + 'Giờ tính từ khi bạn bấm Bắt đầu. Hết giờ phần nghe app tự sang phần đọc, hết giờ phần đọc app tự nộp bài.' : 'Cả bài có ' + LIMIT[sess.mode] + ' phút, tính từ khi bạn bấm Bắt đầu. Hết giờ app tự nộp bài.') + ' Phần nghe được nghe lại nhưng không tua được.</p>' : '') + '<div class="acts">' + btn('intro', 'Bắt đầu') + '</div></div></div></div>';
+    return '<div class="focus">' + top3(sess.title, answered, tot, first ? '' : rest) + '<div class="center"><div class="finish intro"><p>' + (PARTS[p].sk === 'L' ? 'Phần nghe' : 'Phần đọc') + ', ' + n + ' câu</p><h1>' + PARTS[p].name + '. ' + PARTS[p].full + '</h1><p>' + HOW[p] + '</p>' + (first ? '<p class="mut">' + (sess.mode === 'full' ? 'Phần nghe ' + hearMin() + ' phút, phần đọc ' + READ + ' phút' + (sess.hear ? '. Audio của đề dài khoảng 48 phút nên phần nghe được thêm giờ. ' : ', như đề thật. ') + oldNote() + 'Giờ tính từ khi bạn bấm Bắt đầu. Hết giờ phần nghe app tự sang phần đọc, hết giờ phần đọc app tự nộp bài.' : 'Cả bài có ' + limitMin() + ' phút, tính từ khi bạn bấm Bắt đầu. Hết giờ app tự nộp bài.') + (sess.mode === 'vnu' ? (VT[sess.exam].sk === 'L' ? ' Audio đã đọc ' + (VT[sess.exam].lv === 4 ? 'một lần' : 'hai lần') + ' như đề thật, nên bạn cứ nghe một mạch.' : '') : ' Phần nghe được nghe lại nhưng không tua được.') + '</p>' : '') + '<div class="acts">' + btn('intro', 'Bắt đầu') + '</div></div></div></div>';
   }
   const pass = (x, i) => '<div class="passage">' + x + '</div>';
   let L = '', R = '';
-  if (p <= 4) L += '<div class="audio"><button class="play" data-act="play" aria-label="' + (playing ? 'Dừng' : 'Nghe') + '">' + (playing ? ICON.stop : ICON.play) + '</button><div><b>' + (p === 4 ? esc(it.label) : p === 3 ? 'Đoạn hội thoại' : p === 2 ? 'Câu hỏi và 3 câu trả lời' : '4 câu mô tả ảnh') + '</b><span id="aud-st">' + (playing ? 'Đang phát...' : 'Bấm để nghe') + '</span></div>' + (test ? '' : speeds()) + player() + '</div><p id="aud-note" class="note"></p>';
+  if (isAud(p)) L += '<div class="audio"><button class="play" data-act="play" aria-label="' + (playing ? 'Dừng' : 'Nghe') + '">' + (playing ? ICON.stop : ICON.play) + '</button><div><b>' + (p >= 15 ? esc(it.title) : p === 4 ? esc(it.label) : p === 3 ? 'Đoạn hội thoại' : p === 2 ? 'Câu hỏi và 3 câu trả lời' : '4 câu mô tả ảnh') + '</b><span id="aud-st">' + (playing ? 'Đang phát...' : 'Bấm để nghe') + '</span></div>' + (test ? '' : speeds()) + player() + '</div><p id="aud-note" class="note"></p>';
   if (it.g) L += gfxHtml(it.g);
   if (p === 1) L += '<img class="photo" src="img/' + it.img + '" alt="Ảnh của câu hỏi">';
+  if (p === 12) L += '<h2>' + esc(it.title) + '</h2>' + lv4(it) + pass(nl(it.text).replace(/\((\d+)\)/g, '<span class="blank">$1</span>'));
+  if (p === 13 || p === 14) L += '<h2>' + esc(it.title) + '</h2>' + lv4(it) + pass(nl(it.passages[0]).replace(/\*([^*<]+)\*/g, '<b>$1</b>'));
   if (p === 6) L += '<h2>' + esc(it.title) + '</h2>' + pass(nl(it.text).replace(/\[(\d)\]/g, '<span class="blank">$1</span>'));
   if (p === 7) L += '<h2>' + esc(it.title) + '</h2>' + it.passages.map(x => pass(nl(x))).join('');
-  if (p === 3 || p === 4 || (p === 2 && !test)) L += checked || sess.tx ? '<div class="tx"><h2>Lời thoại</h2>' + txHtml(it) + '</div>' : test ? '<p class="mut">Đọc trước câu hỏi trong lúc nghe.</p>' : '<button class="btn line sm" data-act="tx">Hiện lời thoại</button>';
+  if (p === 3 || p === 4 || p >= 15 || (p === 2 && !test)) L += checked || sess.tx ? '<div class="tx"><h2>Lời thoại</h2>' + txHtml(it) + '</div>' : test ? '<p class="mut">Đọc trước câu hỏi trong lúc nghe.</p>' : '<button class="btn line sm" data-act="tx">Hiện lời thoại</button>';
   const single = p === 1 ? 'Câu nào tả đúng bức ảnh?' : p === 2 ? 'Câu trả lời nào phù hợp nhất?' : it.q;
-  R = qs.map((qid, i) => '<div class="q' + (p === 5 ? ' lone' : '') + '"><h2>' + (qs.length > 1 ? '<span>' + (q0 + i) + '</span>' : '') + nl(qs.length > 1 ? Q[qid].q : single) + '</h2>' + optBtns(qid, p <= 2) + (checked ? explHtml(qid) : '') + '</div>').join('');
+  if (it.sign) R = signHtml(it);
+  R += qs.map((qid, i) => '<div class="q' + (p === 5 ? ' lone' : '') + '">' + (p >= 15 && /^\[/.test(Q[qid].q) ? '<p class="mut">' + esc(Q[qid].q.split('\n')[0].slice(1, -1)) + '</p>' : '') + '<h2>' + (qs.length > 1 ? '<span>' + (q0 + i) + '</span>' : '') + nl(qs.length > 1 ? Q[qid].q.replace(/^\[[^\n]*\]\n/, '') : single) + '</h2>' + optBtns(qid, p <= 2) + (checked ? explHtml(qid) : '') + '</div>').join('');
   const last = sess.idx === sess.items.length - 1, all = qs.every(q => sess.ans[q] != null);
-  return '<div class="focus' + (test ? ' test' : '') + '">' + top3(sess.title + (sess.mode === 'practice' ? '' : ', Part ' + p), test ? answered : q0 - 1, tot, 'Câu ' + q0 + (q1 > q0 ? '-' + q1 : '') + '/' + tot + rest) +
-    '<div class="how"><b>Part ' + p + '. ' + PARTS[p].full + '</b><span>' + HOW[p] + '</span></div><div class="work' + (p === 5 || p === 2 ? ' one' : p === 3 || p === 4 ? ' talk' : '') + '">' + (L ? '<div class="pane" data-keep="L">' + L + '</div>' : '') + '<div class="pane" data-keep="R">' + R + '</div>' + (test ? answerSheet() : '') + '</div>' +
+  return '<div class="focus' + (test ? ' test' : '') + '">' + top3(sess.title + (sess.mode === 'practice' ? '' : ', ' + PARTS[p].name), test ? answered : q0 - 1, tot, 'Câu ' + q0 + (q1 > q0 ? '-' + q1 : '') + '/' + tot + rest) +
+    '<div class="how"><b>' + PARTS[p].name + '. ' + PARTS[p].full + '</b><span>' + HOW[p] + '</span></div><div class="work' + (p === 5 || p === 2 || p === 11 ? ' one' : p === 3 || p === 4 || p >= 15 ? ' talk' : '') + '">' + (L ? '<div class="pane" data-keep="L">' + L + '</div>' : '') + '<div class="pane" data-keep="R">' + R + '</div>' + (test ? answerSheet() : '') + '</div>' +
     '<footer class="foot">' + (test ? '<span class="mut">' + answered + '/' + tot + ' câu đã làm</span>' + btn('prev', 'Câu trước', 'line', '', !sess.idx || !!(sess.t1 && listening(sess.items[sess.idx - 1]))) + (last ? '' : btn('next', 'Câu tiếp')) + btn('finish', 'Nộp bài', last ? 'acc' : 'line')
       : '<span class="mut">' + (checked ? '' : all ? 'Bấm Enter để kiểm tra' : 'Chọn đáp án bằng chuột hoặc phím A đến D') + '</span>' + (!checked ? btn('check', 'Kiểm tra', '', '', !all) : last ? btn('finish', 'Xem kết quả', 'acc') : btn('next', 'Câu tiếp'))) + '</footer></div>';
 }
 function vResult() {
   const r = sess.res, test = isTest(), pc = Math.round(100 * r.c / Math.max(1, r.t));
-  const byPart = [1, 2, 3, 4, 5, 6, 7].map(p => { const a = sess.items.flatMap(id => qidsOf(ITEMS[id])).filter(q => Q[q].part === p); return a.length ? '<div><span>Part ' + p + '</span>' + bar(a.filter(q => sess.ans[q] === Q[q].a).length, a.length) + '<b>' + a.filter(q => sess.ans[q] === Q[q].a).length + '/' + a.length + '</b></div>' : ''; }).join('');
+  const vn = sess.mode === 'vnu', byPart = TP.concat(VP, VL).map(p => { const a = sess.items.flatMap(id => qidsOf(ITEMS[id])).filter(q => Q[q].part === p); return a.length ? '<div><span>' + (p > 10 ? PARTS[p].full : 'Part ' + p) + '</span>' + bar(a.filter(q => sess.ans[q] === Q[q].a).length, a.length) + '<b>' + a.filter(q => sess.ans[q] === Q[q].a).length + '/' + a.length + '</b></div>' : ''; }).join('');
   return page('<div class="home"><section class="hero"><p>' + esc(sess.title) + (sess.late ? ', hết giờ nên app tự nộp bài' : r.ms ? ', làm trong ' + clock(r.ms) : '') + '</p>' +
-    (test ? '<h1 class="big">' + r.total + '<small>/990</small></h1><p>' + esc(band(r.total)) + '. Nên học từ giai đoạn ' + stageOf(r.total) + ', ' + STAGES[stageOf(r.total) - 1].name + '.</p>' : '<h1 class="big">' + r.c + '<small>/' + r.t + '</small></h1><p>Đúng ' + pc + '%.' + (pc >= 80 ? ' Rất chắc.' : pc >= 60 ? ' Đủ tốt cho mốc 600.' : ' Xem lại giải thích bên dưới rồi làm lại.') + '</p>') +
-    '<div class="acts">' + planBtn('acc') + (test ? btn('go', 'Xem lộ trình', planBtn() ? 'line' : 'acc', 'path') : btn('exit', planBtn() ? 'Đóng' : 'Xong', planBtn() ? 'line' : 'acc')) + (r.wrong.length ? btn('retry', 'Làm lại câu sai', 'line') : '') + (sess.gid ? btn('relearn', 'Xem lại bài giảng', 'line', sess.gid) : '') + '</div></section>' +
-    '<section class="score"><h2>' + (test ? 'Nghe ' + r.L + ', Đọc ' + r.R : 'Theo Part') + '</h2><div class="parts">' + byPart + '</div>' + (test ? '<p class="note">Ước tính từ ' + r.t + ' câu' + (r.t < 100 ? ', sai số còn lớn' : '') + '. ETS quy đổi điểm riêng cho từng đề.</p>' : '') + '</section></div>' +
+    (vn ? '<h1 class="big">' + r.pt.toLocaleString('vi-VN') + '<small>/10</small></h1><p>Đúng ' + r.c + '/' + r.t + ' câu. ' + (r.pt >= 6 ? (VT[sess.exam].sk === 'L' ? 'Phần nghe' : 'Phần đọc') + ' đã đạt mức 6,0. Giữ nhịp này và dành thêm giờ cho các kỹ năng còn lại.' : 'Mức đạt là trung bình bốn kỹ năng từ 6,0. Xem lại các câu sai bên dưới trước khi làm đề tiếp.') + '</p>' : test ? '<h1 class="big">' + r.total + '<small>/990</small></h1><p>' + esc(band(r.total)) + '. Nên học từ giai đoạn ' + stageOf(r.total) + ', ' + STAGES[stageOf(r.total) - 1].name + '.</p>' : '<h1 class="big">' + r.c + '<small>/' + r.t + '</small></h1><p>Đúng ' + pc + '%.' + (pc >= 80 ? ' Rất chắc.' : pc >= 60 ? ' Đủ tốt cho mốc 600.' : ' Xem lại giải thích bên dưới rồi làm lại.') + '</p>') +
+    '<div class="acts">' + planBtn('acc') + (vn ? btn('go', 'Về trang VNU', planBtn() ? 'line' : 'acc', 'vnu') : test ? btn('go', 'Xem lộ trình', planBtn() ? 'line' : 'acc', 'path') : btn('exit', planBtn() ? 'Đóng' : 'Xong', planBtn() ? 'line' : 'acc')) + (r.wrong.length ? btn('retry', 'Làm lại câu sai', 'line') : '') + (sess.gid ? btn('relearn', 'Xem lại bài giảng', 'line', sess.gid) : '') + '</div></section>' +
+    '<section class="score"><h2>' + (test && !vn ? 'Nghe ' + r.L + ', Đọc ' + r.R : 'Theo phần') + '</h2><div class="parts' + (vn ? ' long' : '') + '">' + byPart + '</div>' + (test && !vn ? '<p class="note">Ước tính từ ' + r.t + ' câu' + (r.t < 100 ? ', sai số còn lớn' : '') + '. ETS quy đổi điểm riêng cho từng đề.</p>' : '') + '</section></div>' +
     (r.wrong.length ? '<h2>' + r.wrong.length + ' câu cần xem lại</h2><ul class="rev">' + r.wrong.map(qid => {
       const q = Q[qid], it = ITEMS[q.item], ch = sess.ans[qid];
-      return '<li>' + (it.part === 1 ? '<img src="img/' + it.img + '" alt="" loading="lazy">' : '') + '<div><span class="mut">Part ' + q.part + (it.title || it.label ? ', ' + esc(it.title || it.label) : '') + '</span>' + (q.q ? '<b>' + nl(q.q) + '</b>' : '') + (q.gfx ? gfxHtml(it.g) : '') + (ch == null ? '<p class="nope">Bạn bỏ trống</p>' : '') + whyHtml(q, ch) + '</div></li>';
+      return '<li>' + (it.part === 1 ? '<img src="img/' + it.img + '" alt="" loading="lazy">' : '') + '<div><span class="mut">' + PARTS[q.part].name + (it.title || it.label ? ', ' + esc(it.title || it.label) : '') + '</span>' + (it.sign ? signHtml(it) : '') + (q.q ? '<b>' + nl(q.q.replace(/^\[([^\n]*)\]\n/, '')) + '</b>' : '') + (q.gfx ? gfxHtml(it.g) : '') + (ch == null ? '<p class="nope">Bạn bỏ trống</p>' : '') + whyHtml(q, ch) + (it.part >= 15 ? '<details class="chk"><summary>Xem lời thoại</summary>' + txHtml(it, qid) + '</details>' : '') + '</div></li>';
     }).join('') + '</ul>' : ''));
 }
 
@@ -1242,7 +1465,7 @@ setInterval(() => {
 }, 1000);
 
 /* ---------- render ---------- */
-const VIEW = { home: vHome, path: vPath, vocab: vVocab, practice: vPractice, dictation: vDictation, lessons: vLessons, progress: vProgress, settings: vSettings };
+const VIEW = { home: vHome, path: vPath, vocab: vVocab, practice: vPractice, vnu: vVnu, dictation: vDictation, lessons: vLessons, progress: vProgress, settings: vSettings };
 let lastKey = '';
 const toTop = () => { app.scrollTop = 0; };
 function render() {
@@ -1266,15 +1489,16 @@ function render() {
 const closeAll = () => { stopAudio(); sess = fc = vq = dc = null; };
 function go(view) {
   closeAll();
-  if (view === 'vocab') ui.topic = null;
+  if (view === 'vocab') ui.topic = openTopic;
   if (view === 'lessons') ui.lesson = openLesson;
-  if (location.hash.slice(1) !== view) location.hash = view; else { ui.view = view; openLesson = null; render(); }
+  ui.write = openWrite; ui.speak = openSpeak; ui.pet = 0;
+  if (location.hash.slice(1) !== view) location.hash = view; else { ui.view = view; openLesson = openWrite = openSpeak = openTopic = null; render(); }
   toTop();
 }
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
   ui.view = VIEWS.includes(h) ? h : 'home';
-  ui.topic = null; ui.stage = null; ui.lesson = openLesson; openLesson = null;
+  ui.topic = openTopic; openTopic = null; ui.stage = null; ui.lesson = openLesson; ui.write = openWrite; ui.speak = openSpeak; ui.pet = 0; openLesson = openWrite = openSpeak = null;
   closeAll(); render(); toTop();
 });
 document.getElementById('nav').addEventListener('click', e => {
@@ -1306,7 +1530,7 @@ function ask(text, yes) {
 }
 
 /* ---------- events ---------- */
-const autoPlay = () => { if (!sess || sess.done || !S.settings.auto || needIntro()) return; const it = ITEMS[sess.items[sess.idx]]; if (it.part <= 4 && !sess.checked[sess.idx]) playItem(it); };
+const autoPlay = () => { if (!sess || sess.done || !S.settings.auto || needIntro()) return; const it = ITEMS[sess.items[sess.idx]]; if (isAud(it.part) && !sess.checked[sess.idx]) playItem(it); };
 function moveTo(i) { stopAudio(); sess.idx = i; sess.tx = false; render(); autoPlay(); }
 function openUnit(u) {
   if (u.type === 'vocab') { const ws = TOPIC_WORDS[u.ti], nu = unseen(ws), due = ws.filter(w => S.srs[w] && S.srs[w].due <= dayNo()); startFc(nu.length ? nu.slice(0, Math.max(5, newLeft() || 10)) : due.length ? due : shuffle(ws).slice(0, 20), u.name); }
@@ -1323,11 +1547,18 @@ function openUnit(u) {
   else if (dueWords().length) fcDue(); else fcNew();
 }
 function setExam(v) { S.settings.exam = v; if (S.plan && S.plan.d === todayStr()) makePlan(S.plan.B); save(); render(); }
-app.addEventListener('change', e => { if (e.target.id === 'exam' && (!e.target.value || e.target.value >= todayStr())) setExam(e.target.value); });
+app.addEventListener('change', e => { if (e.target.id === 'exam' && (!e.target.value || e.target.value >= todayStr())) setExam(e.target.value); if (e.target.id === 'vexam' && (!e.target.value || e.target.value >= todayStr())) setVnu({ vnu: e.target.value }); });
+function setVnu(o) { Object.assign(S.settings, o); if (S.plan && S.plan.d === todayStr()) makePlan(S.plan.B); save(); render(); }
+let wrTm = 0;
+const wrKeep = () => { clearTimeout(wrTm); wrTm = 0; save(); };
+setInterval(() => { const el = document.getElementById('wr-t'); if (!el || !wt || wt.id !== (ui.write || ui.speak)) return; const ms = wt.end - Date.now(); el.textContent = ms > 0 ? clock(ms) : 'Hết giờ'; }, 1000);
+window.addEventListener('pagehide', () => { if (wrTm) wrKeep(); });
 app.addEventListener('input', e => {
   if (e.target.id === 'q') { ui.q = e.target.value; document.getElementById('found').innerHTML = found(); document.getElementById('topics').hidden = !!ui.q.trim(); }
   if (e.target.dataset.gap) dc.txt[+e.target.dataset.gap] = e.target.value;
+  if (e.target.dataset.pet) petSet(e.target.dataset.pet, e.target.value);
   if (e.target.id === 'seek') seekClip(+e.target.value);
+  if (e.target.id === 'wr') { const t = e.target.value, d = S.wr[ui.write] || { d: 0 }; S.wr[ui.write] = { t, d: d.d }; document.getElementById('wr-n').textContent = words(t) + '/' + WRITE[ui.write].min + ' từ'; clearTimeout(wrTm); wrTm = setTimeout(wrKeep, 800); }
 });
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -1341,6 +1572,28 @@ app.addEventListener('click', async e => {
     case 'plan-min': if (plan()) { S.plan.own = true; S.plan.skip = []; makePlan(+arg); save(); render(); } break;
     case 'mins': S.settings.mins = +arg; if (S.plan) { S.plan.own = false; makePlan(+arg); } save(); render(); break;
     case 'exam-clear': setExam(''); break;
+    case 'vnu-on': setVnu({ vnuOn: +arg === 1 }); break;
+    case 'vnu-lv': setVnu({ vnuLv: +arg }); break;
+    case 'vexam': startVnu(arg); break;
+    case 'speak': ui.speak = arg; render(); toTop(); break;
+    case 'sp-back': stopAudio(); ui.speak = null; render(); toTop(); break;
+    case 'sp-time': { const [m, id] = arg.split('|'); wt = { id, end: Date.now() + m * 6e4 }; document.getElementById('wr-t').textContent = wLeft(); break; }
+    case 'sp-ask': stopAudio(); speak([{ v: 'W', t: arg }]); break;
+    case 'sp-play': toggleClip(() => sayFile('vs-' + arg, SPEAK[arg].a ? [{ v: 'W', t: SPEAK[arg].a }] : SPEAK[arg].qs.flatMap(([q, a]) => [{ v: 'M', t: q }, { v: 'W', t: a }]), true)); break;
+    case 'sp-done': S.sp[arg] = Date.now(); if (!S.days[todayStr()] || !dayLog().q) dayLog().q++; save(); if (planLeft().some(t => t.k === 'vsp' && t.ref === arg)) planSync(); go(S.plan && S.plan.tasks.some(t => t.k === 'vsp' && t.ref === arg) ? 'home' : 'vnu'); break;
+    case 'pet': stopAudio(); ui.pet = +arg; ui.petK = 'R1'; render(); toTop(); break;
+    case 'pet-back': ui.pet = 0; render(); toTop(); break;
+    case 'pet-k': ui.petK = arg; render(); break;
+    case 'pet-open': petOpen(); break;
+    case 'pet-sel': petSet(b.dataset.q, arg); petDraw(); break;
+    case 'pet-check': petCheck(); break;
+    case 'pet-redo': petRedo(); break;
+    case 'vles': openLesson = arg; go('lessons'); break;
+    case 'vtopic': openTopic = +arg; go('vocab'); break;
+    case 'write': ui.write = arg; render(); toTop(); break;
+    case 'wr-back': ui.write = null; render(); toTop(); break;
+    case 'wr-time': wt = { id: arg, end: Date.now() + WRITE[arg].mins * 6e4 }; b.remove(); document.getElementById('wr-t').textContent = wLeft(); document.getElementById('wr').focus(); break;
+    case 'wr-done': { const d = S.wr[arg]; if (!d || !d.t.trim()) { document.getElementById('wr-out').innerHTML = '<p class="nope">Bạn chưa viết gì.</p>'; break; } if (words(d.t) >= WRITE[arg].min) d.d = Date.now(); if (!S.days[todayStr()] || !dayLog().q) dayLog().q++; wrKeep(); document.getElementById('wr-out').innerHTML = wrCheck(WRITE[arg], d.t); break; }
     case 'mini': startMini(); break;
     case 'sample': startSample(+arg); break;
     case 'exam': startExam(+arg); break;
@@ -1353,7 +1606,7 @@ app.addEventListener('click', async e => {
     case 'topic': ui.topic = +arg; render(); toTop(); break;
     case 'back-topic': ui.topic = null; render(); break;
     case 'lesson': ui.lesson = arg; ui.step = null; hunt = null; stopAudio(); if (!HUNT[arg] && !S.read[arg]) { S.read[arg] = 1; save(); } render(); toTop(); break;
-    case 'back-lesson': ui.lesson = null; stopAudio(); render(); toTop(); break;
+    case 'back-lesson': if ((TACT[ui.lesson] || {}).vnu) { go('vnu'); break; } ui.lesson = null; stopAudio(); render(); toTop(); break;
     case 'hunt-pick': { const i = +arg; if (!hunt.pick.delete(i)) hunt.pick.add(i); b.setAttribute('aria-pressed', hunt.pick.has(i)); document.getElementById('hunt-n').textContent = 'Đã chọn ' + hunt.pick.size + ' từ'; app.querySelector('[data-act="hunt-check"]').disabled = !hunt.pick.size; break; }
     case 'hunt-check': huntCheck(); break;
     case 'hunt-again': hunt = null; render(); toTop(); break;
@@ -1361,7 +1614,7 @@ app.addEventListener('click', async e => {
     case 'say-line': speak([{ v: 'N', t: arg }]); break;
     case 'relearn': ui.step = { id: arg, n: 1 }; openLesson = arg; go('lessons'); break;
     case 'gram-quiz': startGrammar(arg); break;
-    case 'tact-done': { const mine = planLeft().some(t => t.ref === arg); S.tactics[arg] = true; save(); go(mine ? 'home' : 'path'); break; }
+    case 'tact-done': { const mine = planLeft().some(t => t.ref === arg); S.tactics[arg] = true; save(); go(mine ? 'home' : TACT[arg].vnu ? 'vnu' : 'path'); break; }
     case 'tact-go': S.tactics[arg] = true; save(); startPart(TACT[arg].part); break;
     case 'fc-due': fcDue(); break;
     case 'fc-new': fcNew(); break;
@@ -1396,6 +1649,7 @@ app.addEventListener('click', async e => {
       closeAll(); render(); toTop(); break;
     }
     case 'tx': sess.tx = true; render(); break;
+    case 'seg': playSeg(arg); break;
     case 'play': toggleClip(() => playItem(ITEMS[sess.items[sess.idx]])); break;
     case 'skip': if (clip) seekClip(clip.currentTime + +arg); break;
     case 'intro': { const p = ITEMS[sess.items[sess.idx]].part; if (!Object.keys(sess.seen).length) sess.t0 = Date.now(); sess.seen[p] = true; render(); autoPlay(); break; }

@@ -15,3 +15,6 @@ Parts of Speech.md
 /tools/kokoro/model/
 /tools/kokoro/*.log
 /tools/kokoro/__pycache__/
+
+# Tài liệu ôn thi có bản quyền, chỉ dùng trên máy này
+/document/

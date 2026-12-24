@@ -12,3 +12,6 @@ s06-*.mp3, s30-*.mp3, s60-*.mp3, s110-*.mp3: toeic/generated/test-006, test-030,
 s01-*.mp3 đến s05-*.mp3: Part 3 và 4 của toeic/generated/test-001 đến test-005 của Smart Pens, © 2026 Smart Pens, cùng điều kiện.
 
 Từ 2026-12-24, trong 310 câu Part 1 và 2 của Smart Pens (sp1, sp2, st1 đến st5, và câu 001 đến 031 của s06, s30, s60, s110), phần câu hỏi và đáp án được app đọc lại bằng Kokoro-82M để có quãng nghỉ sau chữ cái A, B, C, D. Lời văn và lời dẫn đầu câu vẫn là của Smart Pens, cùng điều kiện như trên.
+
+vm3-l*.mp3, vm4-l*.mp3: audio đề minh họa VNU-TEST bậc 3, bậc 4 của Trường ĐH Ngoại ngữ, ĐHQGHN. Bản quyền thuộc ĐHNN, chưa có văn bản cho phép phát hành lại.
+vl*.mp3, vs-*.mp3: đề nghe và bài nói mẫu VNU do app tự soạn, đọc bằng Kokoro-82M (Apache 2.0).
